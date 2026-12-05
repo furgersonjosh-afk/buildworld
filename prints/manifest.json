@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Baller Prints",
+  "short_name": "Baller",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0E0E0E",
+  "theme_color": "#C4101C",
+  "description": "Pick a 3D print — soccer, cars, tools, dinos, and more — for the Tina2 Plus.",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
