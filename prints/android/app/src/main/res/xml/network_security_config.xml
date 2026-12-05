@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Tina2 Plus only speaks HTTP on the home network. Cleartext is allowed
+     so the native HTTP client can reach a LAN printer. Do not point this app
+     at the public internet over HTTP. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

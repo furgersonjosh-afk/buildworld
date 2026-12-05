@@ -1,0 +1,234 @@
+# Baller Prints. A normal Build World push does not start these workflows.
+# Start one in the Codemagic UI, or push a tag named ballerprints-v*
+# (for example ballerprints-v1.0.0).
+#
+# Mirrors the BioMap pipeline (github.com/furgersonjosh-afk/Biomap):
+# the Developer Portal API key is named "Codemagic", the Apple team is
+# Josh Furgerson's individual account (4Z22JF2J3S), and personal-plan
+# builds use mac_mini_m2 only. linux_x2 and larger Macs need billing.
+#
+# Android does not use BioMap's google_credentials group or its Play
+# service account. The keystore lives in a new group, ballerprints_keystore.
+
+workflows:
+  baller-prints-ios:
+    name: Baller Prints iOS
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    working_directory: prints
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.furgerson.ballerprints
+      vars:
+        APPLE_TEAM_ID: "4Z22JF2J3S"
+        BUNDLE_ID: "com.furgerson.ballerprints"
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+      node: 24
+      xcode: latest
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ballerprints-v*"
+          include: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Install npm dependencies and stage the web app
+        script: |
+          set -euo pipefail
+          node -v
+          npm ci
+          npm run stage
+      - name: Sync Capacitor iOS
+        script: npx cap sync ios
+      - name: Set the iOS build number
+        script: |
+          set -euo pipefail
+          NEXT_BUILD_NUMBER="$(date -u +%Y%m%d%H%M)"
+          perl -i -pe "s/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = ${NEXT_BUILD_NUMBER};/g" \
+            "$XCODE_PROJECT/project.pbxproj"
+          echo "CURRENT_PROJECT_VERSION=${NEXT_BUILD_NUMBER} team=${APPLE_TEAM_ID}"
+      - name: Create the App Store profile if needed
+        script: |
+          set -euo pipefail
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+      - name: Apply automatic signing
+        script: |
+          xcode-project use-profiles \
+            --project "$CM_BUILD_DIR/prints/$XCODE_PROJECT"
+      - name: Build the IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/prints/$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - prints/build/ios/ipa/*.ipa
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
+
+  baller-prints-android:
+    name: Baller Prints Android
+    # Personal plan: only mac_mini_m2 is available without billing.
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: prints
+    environment:
+      groups:
+        - ballerprints_keystore
+      vars:
+        PACKAGE_NAME: "com.furgerson.ballerprints"
+      node: 24
+      java: 21
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ballerprints-v*"
+          include: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Install npm dependencies and stage the web app
+        script: |
+          set -euo pipefail
+          node -v
+          npm ci
+          npm run stage
+      - name: Sync Capacitor Android
+        script: npx cap sync android
+      - name: Set up the Baller Prints keystore
+        script: |
+          set -euo pipefail
+          # New keystore for this app. Not BioMap's Galaxy sideload key.
+          # CM_KEYSTORE is a Codemagic file variable (a path) or base64 text.
+          DEST="$CM_BUILD_DIR/prints/android/baller-release.keystore"
+          mkdir -p "$(dirname "$DEST")"
+          if [ -n "${CM_KEYSTORE:-}" ] && [ -f "$CM_KEYSTORE" ]; then
+            echo "CM_KEYSTORE is a file. Copying it."
+            cp "$CM_KEYSTORE" "$DEST"
+          elif [ -n "${CM_KEYSTORE_PATH:-}" ] && [ -f "$CM_KEYSTORE_PATH" ]; then
+            echo "CM_KEYSTORE_PATH is a file. Copying it."
+            cp "$CM_KEYSTORE_PATH" "$DEST"
+          else
+            if [ -z "${CM_KEYSTORE:-}" ]; then
+              echo "CM_KEYSTORE is empty."
+              echo "Create Codemagic variable group ballerprints_keystore with CM_KEYSTORE, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS, and CM_KEY_PASSWORD."
+              echo "Do not reuse the BioMap google_credentials group."
+              exit 1
+            fi
+            echo "CM_KEYSTORE is not a file. Decoding it as base64."
+            ERR="/tmp/baller-keystore-b64.err"
+            if printf '%s' "$CM_KEYSTORE" | base64 --decode > "$DEST" 2>"$ERR"; then
+              :
+            elif grep -Eq 'invalid option|illegal option|unrecognized option|unknown option|invalid argument --' "$ERR" \
+              && printf '%s' "$CM_KEYSTORE" | base64 -D > "$DEST" 2>"$ERR"; then
+              :
+            elif grep -Eq 'invalid option|illegal option|unrecognized option|unknown option|invalid argument --' "$ERR" \
+              && printf '%s' "$CM_KEYSTORE" | base64 -d > "$DEST" 2>"$ERR"; then
+              :
+            else
+              echo "Could not base64-decode CM_KEYSTORE."
+              cat "$ERR" || true
+              rm -f "$DEST"
+              exit 1
+            fi
+          fi
+          if [ ! -s "$DEST" ]; then
+            echo "Keystore file is empty ($DEST)."
+            exit 1
+          fi
+          if [ -z "${CM_KEYSTORE_PASSWORD:-}" ] || [ -z "${CM_KEY_ALIAS:-}" ] || [ -z "${CM_KEY_PASSWORD:-}" ]; then
+            echo "CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS, or CM_KEY_PASSWORD is empty in ballerprints_keystore."
+            exit 1
+          fi
+          keytool -list \
+            -keystore "$DEST" \
+            -storepass "$CM_KEYSTORE_PASSWORD" \
+            -alias "$CM_KEY_ALIAS"
+          cat > "$CM_BUILD_DIR/prints/android/keystore.properties" <<EOF
+          storeFile=$DEST
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          keyPassword=$CM_KEY_PASSWORD
+          EOF
+      - name: Build the signed release APK and AAB
+        script: |
+          set -euo pipefail
+          cd android
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          chmod +x gradlew
+          chmod a+r gradle/wrapper/gradle-wrapper.jar
+          ./gradlew bundleRelease assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$CM_BUILD_DIR/prints/android/baller-release.keystore" \
+            -Pandroid.injected.signing.store.password="$CM_KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$CM_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$CM_KEY_PASSWORD"
+          cp app/build/outputs/apk/release/app-release.apk "$CM_BUILD_DIR/baller-prints-release.apk"
+    artifacts:
+      - baller-prints-release.apk
+      - prints/android/app/build/outputs/**/*.apk
+      - prints/android/app/build/outputs/**/*.aab
+    publishing:
+      scripts:
+        - name: Attach the release APK to the GitHub Release
+          script: |
+            set -euo pipefail
+            if [ -z "${CM_TAG:-}" ]; then
+              echo "Not a tag build. Download the APK from Codemagic artifacts."
+              exit 0
+            fi
+            if [ -z "${GITHUB_TOKEN:-}" ]; then
+              echo "GITHUB_TOKEN is not in the Codemagic environment. Skipping the GitHub Release."
+              exit 0
+            fi
+            gh release create "$CM_TAG" \
+              --repo furgersonjosh-afk/buildworld \
+              --title "Baller Prints $CM_TAG" \
+              --notes "Signed release APK for Fire tablet sideloading. The AAB is on the Codemagic build page. No Play Store upload." \
+              "$CM_BUILD_DIR/baller-prints-release.apk" \
+              || gh release upload "$CM_TAG" \
+                --repo furgersonjosh-afk/buildworld \
+                --clobber \
+                "$CM_BUILD_DIR/baller-prints-release.apk"
+
+  baller-prints-android-debug:
+    name: Baller Prints Android debug
+    # No keystore group. Safe to run before ballerprints_keystore exists.
+    # Manual only, so a version tag does not spend a third Mac build.
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: prints
+    environment:
+      vars:
+        PACKAGE_NAME: "com.furgerson.ballerprints"
+      node: 24
+      java: 21
+    scripts:
+      - name: Install npm dependencies and stage the web app
+        script: |
+          set -euo pipefail
+          node -v
+          npm ci
+          npm run stage
+      - name: Sync Capacitor Android
+        script: npx cap sync android
+      - name: Build the debug APK
+        script: |
+          set -euo pipefail
+          cd android
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          chmod +x gradlew
+          chmod a+r gradle/wrapper/gradle-wrapper.jar
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$CM_BUILD_DIR/baller-prints-debug.apk"
+    artifacts:
+      - baller-prints-debug.apk
+      - prints/android/app/build/outputs/apk/debug/*.apk

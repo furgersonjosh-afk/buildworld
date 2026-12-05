@@ -1,0 +1,21 @@
+{
+  "name": "baller-prints",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Baller Prints web app plus Android and iOS wrappers for the Entina Tina2 Plus.",
+  "scripts": {
+    "stage": "node scripts/stage-web.mjs",
+    "cap:sync": "npm run stage && npx cap sync",
+    "android": "npm run stage && npx cap sync android && npx cap open android",
+    "ios": "npm run stage && npx cap sync ios && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/core": "9.1.0",
+    "@capacitor/ios": "9.1.0",
+    "@capacitor/keyboard": "9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.0"
+  }
+}
