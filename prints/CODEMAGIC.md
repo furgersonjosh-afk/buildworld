@@ -1,56 +1,49 @@
 # Building Baller Prints with Codemagic
 
-Signed Android and iOS builds run in Codemagic, from `codemagic.yaml` at the
-root of this repo. A normal push to Build World does not start them. Start a
-workflow from the Codemagic UI, or push a tag:
+Signed builds run from `codemagic.yaml` at the root of this repo. The setup
+matches BioMap (`github.com/furgersonjosh-afk/Biomap`): personal-plan
+`mac_mini_m2` machines, and the team App Store Connect integration named
+`Codemagic`. Apple Team ID `4Z22JF2J3S` (Josh Furgerson, individual account).
+
+A normal push to Build World does not start a build. In Codemagic, open the
+app and choose **Start new build**, or push a tag:
 
 ```bash
 git tag ballerprints-v1.0.0
 git push origin ballerprints-v1.0.0
 ```
 
-The tag pattern is `ballerprints-v*`.
-
-Three workflows:
-
-| Workflow | What it makes | Secrets |
+| Workflow | When it runs | What it makes |
 | --- | --- | --- |
-| Baller Prints iOS TestFlight | Signed IPA, uploaded to TestFlight | App Store Connect integration |
-| Baller Prints Android release | Signed release APK and AAB | Codemagic keystore |
-| Baller Prints Android debug APK | Debug APK, no upload keystore | None for the build |
+| Baller Prints iOS | tag `ballerprints-v*`, or Start build | Signed IPA, uploaded to TestFlight |
+| Baller Prints Android | tag `ballerprints-v*`, or Start build | Signed release APK and AAB |
+| Baller Prints Android debug | Start build only | Debug APK, no keystore |
 
-The debug APK is always a Codemagic artifact. If a `GITHUB_TOKEN` secret is
-set on the Codemagic app, a tag build also attaches that APK to the GitHub
-Release for the tag.
+Node 24 is required because this app uses Capacitor CLI 9. BioMap stays on
+Node 22 for Capacitor 8.
 
-Nothing in this file or in `codemagic.yaml` is a password, key, or token.
+## 1. Add buildworld in Codemagic
 
-## 1. Add the repo
+1. Install or update the Codemagic GitHub App so it can see `furgersonjosh-afk/buildworld`.
+2. In Codemagic, add that repository as an application and choose the **codemagic.yaml** configuration.
+3. In the app settings, create the webhook (the button under Webhooks) so a `ballerprints-v*` tag can start the iOS and Android release workflows.
+4. Confirm the three workflows are listed. They only build `prints/` plus `prints/android` and `prints/ios`.
 
-1. In Codemagic, add the GitHub repository `furgersonjosh-afk/buildworld`.
-2. Choose the `codemagic.yaml` configuration (not the Flutter workflow editor).
-3. In the app settings, create the webhook so tag pushes can start builds.
-4. Confirm the three workflows appear: iOS TestFlight, Android release, and Android debug.
+## 2. App Store Connect app record
 
-The workflows only build `prints/` and the Capacitor projects in
-`prints/android` and `prints/ios`.
+The API key is already the team integration named `Codemagic`. Do not create a second key for this app.
 
-## 2. App Store Connect integration (same Apple team as BioMap)
+1. In App Store Connect, create an app with bundle id `com.furgerson.ballerprints` and name Baller Prints. The first TestFlight upload needs this record to exist.
+2. Create a TestFlight group and add the testers. The yaml does not set `beta_groups`, so Codemagic will not email every tester on each build. Add testers to the group in App Store Connect. An internal group that has access to all builds receives the build after Apple finishes processing it.
+3. The iOS workflow fetches or creates the App Store profile for that bundle id (`app-store-connect fetch-signing-files --create`) and publishes with `submit_to_testflight: true`. It does not submit for App Store review.
 
-Use the Apple Developer team that already ships BioMap.
+If Apple refuses a new distribution certificate because the team already has the maximum, use the certificate Codemagic already generated for BioMap. Do not commit the `.p8` or any `.p12`.
 
-1. In App Store Connect, Users and Access → Integrations → App Store Connect API, create a key with **App Manager** access. Download the `.p8` once. Note the Issuer ID and the Key ID.
-2. In Codemagic, Team settings → Team integrations → Developer Portal → Manage keys → Add key.
-3. Name the key. The yaml placeholder is `BIOMAP_APP_STORE_CONNECT`. Either use that name, or change the `app_store_connect:` value in `codemagic.yaml` to the name you chose. The names must match exactly.
-4. Enter the Issuer ID, Key ID, and upload the `.p8`.
-5. In App Store Connect, create the app record before the first upload: bundle id `com.furgerson.ballerprints`, name Baller Prints. The first TestFlight build can then be uploaded by Codemagic. Screenshots and the privacy URL can be filled in afterward. This yaml submits to TestFlight only. It does not submit for App Store review.
-6. Replace `YOUR_APPLE_TEAM_ID` in `codemagic.yaml` with the 10-character Team ID of that same Apple team (Apple Developer → Membership).
+## 3. Android keystore group
 
-Automatic signing fetches the App Store certificate and the provisioning profile for `com.furgerson.ballerprints` with that API key. If Apple says a distribution certificate already exists and Codemagic cannot create another, fetch the existing certificate into Codemagic Code signing identities, or remove an unused distribution certificate. Apple allows only a few distribution certificates per team.
+This is a new group. Do not point it at BioMap's `google_credentials` group, and do not add the Play service account. There is no Play Store publishing.
 
-## 3. Android keystore
-
-1. Create one keystore and keep a private copy. Codemagic cannot give the file back after upload.
+1. Create a keystore and keep a private copy. Codemagic cannot return the file later.
 
 ```bash
 keytool -genkeypair -v \
@@ -60,16 +53,19 @@ keytool -genkeypair -v \
   -dname "CN=Baller Prints, OU=Family, O=Furgerson, C=US"
 ```
 
-2. Codemagic → Team settings → codemagic.yaml settings → Code signing identities → Android keystores.
-3. Upload the file, enter both passwords and the alias, and set the reference name. The yaml placeholder is `baller_prints_keystore`. Use that name, or change `android_signing` in `codemagic.yaml` to match.
-4. Do not commit the keystore or `prints/android/keystore.properties`.
+2. In the Codemagic app (or team) environment variables, create a group named `ballerprints_keystore` with:
 
-The release workflow reads the keystore from Codemagic (`CM_KEYSTORE_PATH` and the matching password variables) and builds a signed APK and AAB. Download the APK from the Codemagic build artifacts and sideload it. Steps are in `ANDROID.md`.
+   - `CM_KEYSTORE` — the keystore file, or its base64 text. Mark it secret.
+   - `CM_KEYSTORE_PASSWORD`
+   - `CM_KEY_ALIAS` — `ballerprints`, unless you chose another alias
+   - `CM_KEY_PASSWORD`
 
-The debug workflow does not use that keystore. `./gradlew assembleDebug` signs with the Android debug key, so it runs before the keystore exists. A debug APK will not update an install that was signed with the release keystore. Use the release APK on the Fire tablet once the keystore is in Codemagic.
+3. The Android release workflow builds a signed APK and an AAB and stores both as Codemagic artifacts. Download the APK from the build page and sideload it. Steps are in `ANDROID.md`.
 
-## 4. Optional GitHub Release for the debug APK
+## 4. Debug APK without those secrets
 
-On the Codemagic app, Environment variables → add a secret named `GITHUB_TOKEN`. The value is a GitHub personal access token that can write Contents on `furgersonjosh-afk/buildworld`. Do not put the token in git.
+**Baller Prints Android debug** does not load `ballerprints_keystore`. Start it from the Codemagic UI. It runs `assembleDebug` and leaves `baller-prints-debug.apk` on the build page. It does not run on a version tag, so a tag does not spend a third Mac build.
 
-On a `ballerprints-v*` tag, the debug workflow then runs `gh release create` and uploads `baller-prints-debug.apk`. A manual build skips that step and still leaves the APK on the Codemagic build page. If the token is missing, the build still succeeds and only skips the GitHub Release.
+A debug install will not update an app that was installed from the release APK. Use the release APK on the Fire tablet once the keystore group exists.
+
+Optional: add a secret `GITHUB_TOKEN` (Contents write on this repo) in Codemagic, in a group the Android release workflow can see, if you want that workflow's `gh release` step to attach the signed APK to the `ballerprints-v*` GitHub Release. Without the token the build still succeeds and the APK stays on the Codemagic build page. Do not put the token in git.

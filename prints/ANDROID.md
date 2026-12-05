@@ -33,9 +33,9 @@ Coach 7 and **Draw this idea** use the same `https://jax-buildworld-ai.vercel.ap
 ## Signing
 
 The keystore is not in this public repo. Signed release builds run in Codemagic.
-See `CODEMAGIC.md` for adding the repo and uploading the keystore under the
-reference name `baller_prints_keystore` (or whatever you set in
-`codemagic.yaml`).
+See `CODEMAGIC.md`. The variable group is `ballerprints_keystore`
+(`CM_KEYSTORE`, `CM_KEYSTORE_PASSWORD`, `CM_KEY_ALIAS`, `CM_KEY_PASSWORD`).
+It is not BioMap's `google_credentials` group, and there is no Play upload.
 
 A debug APK does not need that keystore. The Codemagic workflow "Baller Prints
 Android debug APK" runs `assembleDebug`. On a `ballerprints-v*` tag it can

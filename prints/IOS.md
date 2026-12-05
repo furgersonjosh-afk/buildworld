@@ -45,14 +45,14 @@ The status bar text is light so it shows on the red header.
 
 Signed builds and the TestFlight upload run in Codemagic, not GitHub Actions.
 The workflow is `baller-prints-ios` in the root `codemagic.yaml`. It uses the
-App Store Connect API key integration (placeholder name
-`BIOMAP_APP_STORE_CONNECT`) and automatic signing, then sets
-`submit_to_testflight: true`. It does not submit the app for App Store review.
+team App Store Connect integration named `Codemagic`, automatic App Store
+signing for `com.furgerson.ballerprints`, and `submit_to_testflight: true`.
+`APPLE_TEAM_ID` is `4Z22JF2J3S` (Josh Furgerson). It does not submit the app
+for App Store review.
 
-Setup is in `CODEMAGIC.md`: add this repo in Codemagic, connect the same
-Apple team used for BioMap, create the App Store Connect app record for
-`com.furgerson.ballerprints`, and replace `YOUR_APPLE_TEAM_ID` in
-`codemagic.yaml`. No Apple secret is stored in git.
+Setup is in `CODEMAGIC.md`: add this repo in Codemagic, grant the GitHub App
+access, and create the App Store Connect app record plus a TestFlight group.
+No Apple secret is stored in git.
 
 `ITSAppUsesNonExemptEncryption` is already false because the app only uses
 ordinary HTTPS.
