@@ -40,7 +40,12 @@ jobs:
             mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
           fi
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          # sdkmanager closes stdin early, so `yes` exits with SIGPIPE. Do not
+          # let pipefail turn that into a failed step after a successful install.
+          set +o pipefail
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-37.0" "build-tools;37.0.0"
+          set -o pipefail
+          test -d "$SDK/platforms/android-37.0" -o -d "$SDK/platforms/android-37"
 
       - name: Stage web assets
         working-directory: prints
