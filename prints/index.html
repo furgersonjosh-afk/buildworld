@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <base href="./" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#C4101C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Baller Prints" />
+  <title>Baller Prints</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="pitch" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="seven" aria-hidden="true">7</div>
+      <div>
+        <h1>Baller Prints</h1>
+        <p class="subtitle">Pick your next GOAL</p>
+      </div>
+    </div>
+    <div class="scoreboard" title="Prints started on this tablet">
+      <div class="score-item">
+        <span class="score-icon" aria-hidden="true">🏆</span>
+        <span id="goalCount">0</span>
+        <span class="score-label">goals</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="coachBtn" class="coach-launch" type="button">Coach 7</button>
+      <button id="settingsBtn" class="gear" type="button" aria-label="Grown-up settings">⚙️</button>
+    </div>
+  </header>
+
+  <nav id="tabs" class="tabs" aria-label="Categories"></nav>
+  <main>
+    <section id="gallery" class="gallery" aria-label="Prints"></section>
+  </main>
+
+  <div id="overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Print">
+    <div class="sheet" id="sheet"></div>
+  </div>
+  <div id="siuuu" class="siuuu hidden" aria-hidden="true">
+    <div class="siuuu-burst">SIUUU!</div>
+  </div>
+
+  <div id="coach" class="coach hidden" aria-hidden="true">
+    <div class="coach-panel" role="dialog" aria-modal="true" aria-labelledby="coachTitle">
+      <header class="coach-head">
+        <div class="seven" aria-hidden="true">7</div>
+        <div>
+          <h2 id="coachTitle">Coach 7</h2>
+          <p>Print ideas, the printer, homework, challenges</p>
+        </div>
+        <button id="coachClose" class="coach-x" type="button" aria-label="Close Coach 7">×</button>
+      </header>
+      <div id="coachLog" class="coach-log" aria-live="polite"></div>
+      <p id="coachStatus" class="coach-status" role="status"></p>
+      <div class="coach-chips" id="coachChips">
+        <button class="chip" type="button" data-prompt="What should I print next?">What should I print?</button>
+        <button class="chip" type="button" data-prompt="What can my Tina2 Plus printer do?">My printer</button>
+        <button class="chip" type="button" data-prompt="Can you help me with my homework? Coach me one step at a time and let me try before the answer.">Homework</button>
+        <button class="chip" type="button" data-prompt="Give me one small measuring or geometry challenge. Do not tell me the answer yet.">Challenge</button>
+      </div>
+      <form id="coachForm" class="coach-form" autocomplete="off">
+        <label class="sr-only" for="coachInput">Message Coach 7</label>
+        <textarea id="coachInput" rows="2" maxlength="2000" placeholder="Ask Coach 7…" enterkeyhint="send"></textarea>
+        <button class="btn print" id="coachSend" type="submit">Send</button>
+        <button class="btn close" id="coachStop" type="button" hidden>Stop</button>
+      </form>
+      <div class="coach-tools">
+        <button class="btn draw" id="coachDraw" type="button">Draw this idea</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

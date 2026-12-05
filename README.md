@@ -100,6 +100,7 @@ Everything is config. To add content, just add a row — no new code:
   offline**. KEEP THIS FOLDER NEXT TO index.html — if you move or send the game,
   send the whole `buildworld` folder, not just index.html.
 - `README.md` — this file.
+- `prints/` — **Baller Prints**, a separate 3D-print picker for the Tina2 Plus. It is not part of this game. Live at https://furgersonjosh-afk.github.io/buildworld/prints/ with its own service worker (`prints/sw.js`) so it does not replace this app. See `prints/README.md`.
 
 The Build Shop shows a **real 3D car** you can spin and zoom, with shiny
 customizable paint, rims, and lift. If 3D/WebGL ever can't load, it
