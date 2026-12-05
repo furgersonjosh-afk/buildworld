@@ -2,7 +2,7 @@
    Scope is the prints directory only (/buildworld/prints/ on GitHub Pages).
    Do not delete the Build World game cache (buildworld-v*); Cache Storage is
    shared by origin, and the game's worker owns those entries. */
-const CACHE = "baller-prints-v3";
+const CACHE = "baller-prints-v4";
 const SHELL = [
   "./",
   "./index.html",

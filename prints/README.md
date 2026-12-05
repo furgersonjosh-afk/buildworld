@@ -27,6 +27,12 @@ Then visit http://127.0.0.1:8765/buildworld/prints/
 
 Use a trailing slash (or `index.html`). `./` URLs need the directory URL.
 
+The layout fits a phone (portrait or landscape), a tablet, and a wide desktop.
+The gallery stays inside a 1440px column. Category tabs scroll sideways on a
+narrow screen and wrap on a large one. Coach 7 keeps the message box above
+the on-screen keyboard. Add it to the home screen from Chrome, Edge, Android,
+or Safari on iPhone.
+
 ## Printing
 
 **Print — SIUUU!** celebrates, counts a goal, then tries:
