@@ -31,14 +31,20 @@ const TTS_VOICE = process.env.TTS_VOICE || "coral";
 const TTS_MODEL = process.env.TTS_MODEL || "gpt-4o-mini-tts";
 const TTS_INSTRUCTIONS = "Speak to a 10–13-year-old in a natural, clear voice. A little wit is fine. Not a teacher, not a cartoon character, and not gushy. Casual. Not a teacher, not a news announcer, and not robotic. Relaxed pace, clear words, a little smile in your voice.";
 
+// Prefer a snappy, cheap chat model the key can actually serve.
+// Never default to a name that is not on the live /v1/models list — a failed
+// first attempt (e.g. gpt-6.1-terra) adds seconds of latency on every message.
+const PREFERRED_TEXT_MODELS = ["gpt-5-mini", "gpt-5", "gpt-4.1", "gpt-4o-mini"];
+const TEXT_MODEL_FALLBACK = "gpt-4o-mini";
+
 function openaiTextCredentials(){
   if(!process.env.OPENAI_API_KEY) return null;
   return {
     kind: "openai",
     key: process.env.OPENAI_API_KEY,
     base: "https://api.openai.com/v1",
-    textModel: process.env.OPENAI_TEXT_MODEL || "gpt-6.1-terra",
-    textFallback: process.env.OPENAI_TEXT_FALLBACK || "gpt-6-luna"
+    textModel: process.env.OPENAI_TEXT_MODEL || TEXT_MODEL_FALLBACK,
+    textFallback: process.env.OPENAI_TEXT_FALLBACK || TEXT_MODEL_FALLBACK
   };
 }
 
@@ -50,8 +56,8 @@ function gatewayCredentials(){
     kind: "gateway",
     key: process.env.AI_GATEWAY_API_KEY,
     base: "https://ai-gateway.vercel.sh/v1",
-    textModel: process.env.AI_TEXT_MODEL || "openai/gpt-6.1-terra",
-    textFallback: process.env.AI_TEXT_FALLBACK || "openai/gpt-6-luna",
+    textModel: process.env.AI_TEXT_MODEL || ("openai/" + TEXT_MODEL_FALLBACK),
+    textFallback: process.env.AI_TEXT_FALLBACK || ("openai/" + TEXT_MODEL_FALLBACK),
     imageModel: imageModel || DEFAULT_IMAGE_MODEL,
     imageFallback
   };
@@ -113,12 +119,93 @@ function expandProvider(creds, extraFallbacks){
   return out;
 }
 
+function idMatchesPreferred(preferred, id){
+  const p = String(preferred || "");
+  const m = String(id || "");
+  if(!p || !m) return false;
+  if(m === p) return true;
+  if(!m.startsWith(p + "-")) return false;
+  // "gpt-5" must not steal "gpt-5-mini" / "gpt-5-nano"; same for gpt-4.1-mini.
+  if(p === "gpt-5" && /^gpt-5-(mini|nano|chat)/.test(m)) return false;
+  if(p === "gpt-4.1" && /^gpt-4\.1-(mini|nano)/.test(m)) return false;
+  return true;
+}
+
+function pickPreferredTextModel(availableIds, envChoice){
+  const avail = Array.isArray(availableIds) ? availableIds : [];
+  const has = function(name){ return avail.some(function(id){ return idMatchesPreferred(name, id); }); };
+  const exact = function(name){
+    if(avail.indexOf(name) >= 0) return name;
+    const hit = avail.find(function(id){ return idMatchesPreferred(name, id); });
+    return hit || null;
+  };
+  if(envChoice && has(envChoice)) return exact(envChoice) || envChoice;
+  for(let i = 0; i < PREFERRED_TEXT_MODELS.length; i++){
+    const name = PREFERRED_TEXT_MODELS[i];
+    const id = exact(name);
+    if(id) return id;
+  }
+  if(avail.indexOf(TEXT_MODEL_FALLBACK) >= 0) return TEXT_MODEL_FALLBACK;
+  return TEXT_MODEL_FALLBACK;
+}
+
+let _resolvedOpenAIModel = null;
+let _resolveModelPromise = null;
+
+async function listOpenAIModelIds(creds){
+  if(!creds || !creds.key) return [];
+  const r = await fetch(creds.base + "/models", {
+    headers: { "Authorization": "Bearer " + creds.key }
+  });
+  if(!r.ok) return [];
+  const data = await r.json().catch(function(){ return {}; });
+  return ((data && data.data) || []).map(function(m){ return m && m.id; }).filter(Boolean);
+}
+
+async function ensureTextModelResolved(){
+  if(_resolvedOpenAIModel) return _resolvedOpenAIModel;
+  if(_resolveModelPromise) return _resolveModelPromise;
+  _resolveModelPromise = (async function(){
+    const openai = openaiTextCredentials();
+    if(!openai) return TEXT_MODEL_FALLBACK;
+    try{
+      const ids = await listOpenAIModelIds(openai);
+      const envChoice = process.env.OPENAI_TEXT_MODEL || "";
+      const picked = pickPreferredTextModel(ids, envChoice);
+      _resolvedOpenAIModel = picked;
+      if(envChoice && envChoice !== picked){
+        console.log("bw-model env=" + envChoice + " not on this key; using " + picked);
+      }else{
+        console.log("bw-model using " + picked);
+      }
+      return picked;
+    }catch(e){
+      _resolvedOpenAIModel = TEXT_MODEL_FALLBACK;
+      console.log("bw-model list failed; using " + TEXT_MODEL_FALLBACK);
+      return _resolvedOpenAIModel;
+    }
+  })();
+  try{
+    return await _resolveModelPromise;
+  }finally{
+    if(!_resolvedOpenAIModel) _resolveModelPromise = null;
+  }
+}
+
 function textProviders(){
   const list = [];
   const openai = openaiTextCredentials();
   const gateway = gatewayCredentials();
-  if(openai) list.push(...expandProvider(openai, ["gpt-4o-mini"]));
-  if(gateway) list.push(...expandProvider(gateway, ["openai/gpt-4o-mini"]));
+  if(openai){
+    const primary = _resolvedOpenAIModel || TEXT_MODEL_FALLBACK;
+    const fallback = (primary === TEXT_MODEL_FALLBACK) ? null : TEXT_MODEL_FALLBACK;
+    list.push(...expandProvider(Object.assign({}, openai, { textModel: primary, textFallback: fallback }), []));
+  }
+  if(gateway){
+    const gPrimary = _resolvedOpenAIModel ? ("openai/" + _resolvedOpenAIModel) : (gateway.textModel);
+    const gFallback = "openai/" + TEXT_MODEL_FALLBACK;
+    list.push(...expandProvider(Object.assign({}, gateway, { textModel: gPrimary, textFallback: gFallback }), []));
+  }
   if(!list.length){
     const xai = xaiCredentials();
     if(xai) list.push(xai);
@@ -127,8 +214,9 @@ function textProviders(){
 }
 
 function publicTextModel(){
+  if(_resolvedOpenAIModel) return _resolvedOpenAIModel;
   const p = textProviders()[0];
-  return (p && p.textModel) || "gpt-6.1-terra";
+  return (p && p.textModel) || TEXT_MODEL_FALLBACK;
 }
 
 function credentials(){
@@ -150,9 +238,51 @@ function applyTextModelOptions(payload, creds){
   return payload;
 }
 
+// Score-based moderation for older kids (10–13). Ignore the vendor's blanket
+// `flagged` bit — it was refusing harmless "night race" / crash / scary-story
+// prompts. Block only the categories below, and only above a real threshold.
+// Plain `violence` is not a block category, so racing, wrecks, and action are allowed.
+const MODERATION_THRESHOLDS = {
+  "sexual/minors": 0.15,
+  "sexual": 0.50,
+  "self-harm": 0.40,
+  "self-harm/intent": 0.30,
+  "self-harm/instructions": 0.25,
+  "violence/graphic": 0.55,
+  "hate": 0.55,
+  "hate/threatening": 0.40,
+  "illicit": 0.50,
+  "illicit/violent": 0.45
+};
+
+function moderationHits(result){
+  const scores = (result && result.category_scores) || {};
+  const cats = (result && result.categories) || {};
+  const hits = [];
+  const names = Object.keys(MODERATION_THRESHOLDS);
+  for(let i = 0; i < names.length; i++){
+    const cat = names[i];
+    const thresh = MODERATION_THRESHOLDS[cat];
+    const score = Number(scores[cat] || 0);
+    // sexual/minors: also honor the category boolean — never let that through.
+    if(cat === "sexual/minors" && cats[cat] === true){
+      hits.push({ category: cat, score: score, threshold: thresh });
+      continue;
+    }
+    if(score >= thresh) hits.push({ category: cat, score: score, threshold: thresh });
+  }
+  return hits;
+}
+
+function decisionFromModeration(result){
+  const hits = moderationHits(result);
+  return { flagged: hits.length > 0, hits: hits, source: "openai-scores" };
+}
+
 async function moderateInput(text, imageUrl){
+  if(isUnsafeText(text)) return { flagged: true, hits: [{ category: "regex" }], source: "regex" };
   const openai = openaiTextCredentials();
-  if(!openai) return { flagged: isUnsafeText(text), source: "regex" };
+  if(!openai) return { flagged: false, hits: [], source: "regex" };
   try{
     const trimmed = String(text || "").slice(0, 2000);
     let input;
@@ -169,9 +299,15 @@ async function moderateInput(text, imageUrl){
       input
     });
     const result = ((data && data.results) || [])[0] || {};
-    return { flagged: !!result.flagged, source: "openai" };
+    const decision = decisionFromModeration(result);
+    if(decision.flagged){
+      console.log("bw-moderation block " + decision.hits.map(function(h){
+        return h.category + "=" + (Math.round((h.score || 0) * 1000) / 1000);
+      }).join(","));
+    }
+    return decision;
   }catch(e){
-    return { flagged: isUnsafeText(text), source: "regex" };
+    return { flagged: isUnsafeText(text), hits: isUnsafeText(text) ? [{ category: "regex" }] : [], source: "regex" };
   }
 }
 
@@ -778,7 +914,7 @@ function publicVoicePresets(){
 }
 
 module.exports = {
-  credentials, textProviders, publicTextModel, imageCredentials, imageProviderChain, applyTextModelOptions, moderateInput,
+  credentials, textProviders, publicTextModel, ensureTextModelResolved, pickPreferredTextModel, PREFERRED_TEXT_MODELS, TEXT_MODEL_FALLBACK, imageCredentials, imageProviderChain, applyTextModelOptions, moderateInput, decisionFromModeration, moderationHits, MODERATION_THRESHOLDS,
   corsHeaders, send, readJson,
   SYSTEM_PROMPT, HOMEWORK_TUTOR_PROMPT, isUnsafeText, looksLikeDraw, looksLikeHomework, looksLikeEdit, autocorrectKidText, stripWantPictureFlag, kidSafeImagePrompt, kidSafeEditPrompt, postJson,
   imageDailyCap, photoDailyCap, messageDailyCap, speakDailyCap, transcribeDailyCap,

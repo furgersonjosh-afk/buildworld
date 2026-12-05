@@ -1,5 +1,5 @@
 const {
-  textProviders, publicTextModel, imageCredentials, applyTextModelOptions, moderateInput,
+  textProviders, publicTextModel, ensureTextModelResolved, imageCredentials, applyTextModelOptions, moderateInput,
   corsHeaders, send, readJson, SYSTEM_PROMPT, HOMEWORK_TUTOR_PROMPT, isUnsafeText,
   looksLikeDraw, looksLikeHomework, looksLikeEdit, autocorrectKidText, stripWantPictureFlag, postJson, imageDailyCap, photoDailyCap, messageDailyCap, speakDailyCap, transcribeDailyCap,
   parsePhotoCookie, photoCookieHeader, parseMsgCookie, msgCookieHeader
@@ -187,6 +187,9 @@ module.exports = async function handler(req, res){
   if(req.method === "OPTIONS"){
     res.writeHead(204, corsHeaders(req));
     return res.end();
+  }
+  if(typeof ensureTextModelResolved === "function"){
+    try{ await ensureTextModelResolved(); }catch(e){}
   }
   const providers = textProviders();
   const imageReady = !!imageCredentials();
