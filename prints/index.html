@@ -3,15 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <base href="./" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#C4101C" />
+  <meta name="color-scheme" content="dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Baller Prints" />
+  <meta name="format-detection" content="telephone=no" />
   <title>Baller Prints</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="icon-192.png" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" href="icon-192.png" sizes="192x192" />
+  <link rel="icon" href="icon-512.png" sizes="512x512" />
+  <link rel="apple-touch-icon" href="icon-192.png" sizes="192x192" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -24,16 +28,18 @@
         <p class="subtitle">Pick your next GOAL</p>
       </div>
     </div>
-    <div class="scoreboard" title="Prints started on this tablet">
-      <div class="score-item">
-        <span class="score-icon" aria-hidden="true">🏆</span>
-        <span id="goalCount">0</span>
-        <span class="score-label">goals</span>
+    <div class="top-cluster">
+      <div class="scoreboard" title="Prints started on this device">
+        <div class="score-item">
+          <span class="score-icon" aria-hidden="true">🏆</span>
+          <span id="goalCount">0</span>
+          <span class="score-label">goals</span>
+        </div>
       </div>
-    </div>
-    <div class="top-actions">
-      <button id="coachBtn" class="coach-launch" type="button">Coach 7</button>
-      <button id="settingsBtn" class="gear" type="button" aria-label="Grown-up settings">⚙️</button>
+      <div class="top-actions">
+        <button id="coachBtn" class="coach-launch" type="button">Coach 7</button>
+        <button id="settingsBtn" class="gear" type="button" aria-label="Grown-up settings">⚙️</button>
+      </div>
     </div>
   </header>
 

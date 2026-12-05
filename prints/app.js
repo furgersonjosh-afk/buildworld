@@ -81,6 +81,15 @@ async function init() {
     if (!$("coach").classList.contains("hidden")) closeCoach();
     else closeSheet();
   });
+  document.addEventListener("focusin", (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest(".sheet") || t.closest(".coach-form") || t.closest(".coach-tools")) {
+      setTimeout(() => {
+        try { t.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (err) {}
+      }, 280);
+    }
+  });
   handleHash();
   window.addEventListener("hashchange", handleHash);
   registerPrintsWorker();
@@ -88,6 +97,14 @@ async function init() {
     window.visualViewport.addEventListener("resize", layoutCoach);
     window.visualViewport.addEventListener("scroll", layoutCoach);
   }
+  window.addEventListener("resize", layoutCoach);
+  window.addEventListener("orientationchange", () => setTimeout(layoutCoach, 200));
+}
+
+function syncScrollLock() {
+  const coachOpen = $("coach") && !$("coach").classList.contains("hidden");
+  const sheetOpen = $("overlay") && !$("overlay").classList.contains("hidden");
+  document.documentElement.classList.toggle("lock-scroll", !!(coachOpen || sheetOpen));
 }
 
 function registerPrintsWorker() {
@@ -176,6 +193,7 @@ function openDetail(item, opts = {}) {
     <div id="status" hidden class="status" role="status"></div>
   `;
   $("overlay").classList.remove("hidden");
+  syncScrollLock();
   $("closeBtn").addEventListener("click", closeSheet);
   $("printBtn").addEventListener("click", () => startPrint(item, opts.forceFail));
   if (opts.forceFail) startPrint(item, true);
@@ -184,6 +202,7 @@ function openDetail(item, opts = {}) {
 function closeSheet() {
   $("overlay").classList.add("hidden");
   $("sheet").innerHTML = "";
+  syncScrollLock();
   if (location.hash && !CATS.includes(location.hash.slice(1)) && location.hash !== "#settings") {
     history.replaceState(null, "", location.pathname + location.search);
   }
@@ -270,6 +289,7 @@ function askPinThenSettings() {
     <div id="status" hidden class="status" role="status"></div>
   `;
   $("overlay").classList.remove("hidden");
+  syncScrollLock();
   $("closeBtn").addEventListener("click", closeSheet);
   $("pinGo").addEventListener("click", () => {
     const pin = $("pin").value.trim();
@@ -306,6 +326,7 @@ function openSettings() {
     <div id="status" hidden class="status" role="status"></div>
   `;
   $("overlay").classList.remove("hidden");
+  syncScrollLock();
   $("closeBtn").addEventListener("click", closeSheet);
   $("resetGoals").addEventListener("click", () => {
     localStorage.setItem("ballerGoals", "0");
@@ -452,11 +473,23 @@ function setCoachBusy(on) {
 
 function layoutCoach() {
   const root = $("coach");
-  if (!root || root.classList.contains("hidden") || !window.visualViewport) return;
+  if (!root || root.classList.contains("hidden")) return;
   const vv = window.visualViewport;
+  if (!vv) return;
+  const keyboard = (window.innerHeight - vv.height - vv.offsetTop) > 60;
+  root.classList.toggle("kb-open", keyboard);
+  root.style.left = "0";
+  root.style.right = "0";
+  root.style.width = "100%";
   root.style.top = Math.max(0, vv.offsetTop) + "px";
-  root.style.height = Math.max(280, vv.height) + "px";
+  root.style.height = Math.max(120, Math.round(vv.height)) + "px";
   root.style.bottom = "auto";
+  if (keyboard && document.activeElement && document.activeElement.closest && document.activeElement.closest("#coach")) {
+    const active = document.activeElement;
+    requestAnimationFrame(() => {
+      try { active.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}
+    });
+  }
 }
 
 function openCoach() {
@@ -465,21 +498,28 @@ function openCoach() {
   root.classList.remove("hidden");
   root.setAttribute("aria-hidden", "false");
   if (!$("coachLog").childElementCount) renderCoachLog();
+  syncScrollLock();
   layoutCoach();
   if (aiReady === null) checkAISetup();
   const input = $("coachInput");
-  if (input) setTimeout(() => input.focus(), 50);
+  const wide = window.matchMedia("(min-width: 900px) and (pointer: fine)").matches;
+  if (input && wide) setTimeout(() => input.focus(), 50);
 }
 
 function closeCoach() {
   const root = $("coach");
   if (!root) return;
   root.classList.add("hidden");
+  root.classList.remove("kb-open");
   root.setAttribute("aria-hidden", "true");
   root.style.paddingTop = "";
   root.style.top = "";
   root.style.height = "";
   root.style.bottom = "";
+  root.style.left = "";
+  root.style.right = "";
+  root.style.width = "";
+  syncScrollLock();
   if (coachAbort) {
     try { coachAbort.abort(); } catch (e) {}
   }
@@ -734,14 +774,21 @@ function setupCoach() {
   document.querySelectorAll("#coachChips .chip").forEach((b) => {
     b.addEventListener("click", () => sendCoach(b.getAttribute("data-prompt") || b.textContent));
   });
-  $("coachInput").addEventListener("keydown", (e) => {
+  const input = $("coachInput");
+  input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       const form = $("coachForm");
       if (typeof form.requestSubmit === "function") form.requestSubmit();
-      else sendCoach($("coachInput").value);
+      else sendCoach(input.value);
     }
   });
+  input.addEventListener("focus", () => {
+    setTimeout(layoutCoach, 50);
+    setTimeout(layoutCoach, 320);
+    setTimeout(layoutCoach, 640);
+  });
+  input.addEventListener("blur", () => setTimeout(layoutCoach, 200));
 }
 
 init();
