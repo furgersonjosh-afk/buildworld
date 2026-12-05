@@ -1,0 +1,168 @@
+# Baller Prints builds. Normal Build World pushes do not start these.
+# Start one from the Codemagic UI, or push a tag named ballerprints-v*
+# (for example ballerprints-v1.0.0).
+#
+# Placeholders to replace before the first signed build:
+#   BIOMAP_APP_STORE_CONNECT  Codemagic Developer Portal integration name
+#   YOUR_APPLE_TEAM_ID        Apple Team ID for the BioMap developer account
+#   baller_prints_keystore    Codemagic Android keystore reference name
+
+definitions:
+  scripts:
+    - &prepare_web
+      name: Install Node dependencies and stage the web app
+      script: |
+        set -euo pipefail
+        cd "$CM_BUILD_DIR/prints"
+        node -v
+        npm ci
+        npm run stage
+
+workflows:
+  baller-prints-ios:
+    name: Baller Prints iOS TestFlight
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ballerprints-v*"
+          include: true
+      cancel_previous_builds: true
+    integrations:
+      app_store_connect: BIOMAP_APP_STORE_CONNECT
+    environment:
+      node: 24
+      vars:
+        APPLE_TEAM_ID: YOUR_APPLE_TEAM_ID
+        XCODE_PROJECT: prints/ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        BUNDLE_ID: com.furgerson.ballerprints
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.furgerson.ballerprints
+    scripts:
+      - *prepare_web
+      - name: Sync the iOS project
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/prints"
+          npx cap sync ios
+      - name: Apply automatic signing
+        script: |
+          set -euo pipefail
+          if [ "$APPLE_TEAM_ID" = "YOUR_APPLE_TEAM_ID" ]; then
+            echo "Replace APPLE_TEAM_ID in codemagic.yaml with the BioMap Apple Team ID."
+            exit 1
+          fi
+          echo "Signing $BUNDLE_ID for Apple team $APPLE_TEAM_ID"
+          xcode-project use-profiles \
+            --project "$CM_BUILD_DIR/$XCODE_PROJECT"
+      - name: Build the App Store IPA
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  baller-prints-android:
+    name: Baller Prints Android release
+    max_build_duration: 60
+    instance_type: linux_x2
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ballerprints-v*"
+          include: true
+      cancel_previous_builds: true
+    environment:
+      java: 21
+      node: 24
+      android_signing:
+        - baller_prints_keystore
+    scripts:
+      - *prepare_web
+      - name: Sync the Android project
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/prints"
+          npx cap sync android
+      - name: Build the signed release APK and AAB
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/prints/android"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          chmod +x ./gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$CM_BUILD_DIR/baller-prints-release.apk"
+    artifacts:
+      - baller-prints-release.apk
+      - prints/android/app/build/outputs/apk/release/*.apk
+      - prints/android/app/build/outputs/bundle/release/*.aab
+
+  baller-prints-android-debug:
+    name: Baller Prints Android debug APK
+    max_build_duration: 60
+    instance_type: linux_x2
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ballerprints-v*"
+          include: true
+      cancel_previous_builds: true
+    environment:
+      java: 21
+      node: 24
+      # Optional. Create a Codemagic variable group named baller_github with a
+      # secret GITHUB_TOKEN (Contents write on this repo), then uncomment:
+      # groups:
+      #   - baller_github
+    scripts:
+      - *prepare_web
+      - name: Sync the Android project
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/prints"
+          npx cap sync android
+      - name: Build the debug APK
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/prints/android"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$CM_BUILD_DIR/baller-prints-debug.apk"
+      - name: Attach the debug APK to the GitHub Release
+        script: |
+          set -euo pipefail
+          if [ -z "${CM_TAG:-}" ]; then
+            echo "Manual build. The debug APK stays on the Codemagic build page."
+            exit 0
+          fi
+          if [ -z "${GITHUB_TOKEN:-}" ]; then
+            echo "GITHUB_TOKEN is not set in Codemagic. Skipping the GitHub Release."
+            exit 0
+          fi
+          gh release create "$CM_TAG" \
+            --repo furgersonjosh-afk/buildworld \
+            --title "Baller Prints $CM_TAG" \
+            --notes "Debug APK for Fire tablet sideloading. It is signed with the Android debug key, so a later release APK from the signed workflow will not update over it." \
+            "$CM_BUILD_DIR/baller-prints-debug.apk" \
+            || gh release upload "$CM_TAG" \
+              --repo furgersonjosh-afk/buildworld \
+              --clobber \
+              "$CM_BUILD_DIR/baller-prints-debug.apk"
+    artifacts:
+      - baller-prints-debug.apk
+      - prints/android/app/build/outputs/apk/debug/*.apk

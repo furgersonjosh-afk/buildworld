@@ -12,6 +12,9 @@ def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
+// Codemagic sets these when the workflow references an uploaded keystore.
+// They are never committed. A debug build does not use them.
+def cmKeystorePath = System.getenv("CM_KEYSTORE_PATH")
 
 android {
     namespace = "com.furgerson.ballerprints"
@@ -31,7 +34,12 @@ android {
     }
     signingConfigs {
         release {
-            if (keystorePropertiesFile.exists()) {
+            if (cmKeystorePath) {
+                storeFile file(cmKeystorePath)
+                storePassword System.getenv("CM_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("CM_KEY_ALIAS")
+                keyPassword System.getenv("CM_KEY_PASSWORD")
+            } else if (keystorePropertiesFile.exists()) {
                 storeFile file(keystoreProperties['storeFile'])
                 storePassword keystoreProperties['storePassword']
                 keyAlias keystoreProperties['keyAlias']
@@ -42,7 +50,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            if (keystorePropertiesFile.exists()) {
+            if (cmKeystorePath || keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
             }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

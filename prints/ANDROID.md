@@ -32,26 +32,19 @@ Coach 7 and **Draw this idea** use the same `https://jax-buildworld-ai.vercel.ap
 
 ## Signing
 
-The keystore is not in this public repo.
+The keystore is not in this public repo. Signed release builds run in Codemagic.
+See `CODEMAGIC.md` for adding the repo and uploading the keystore under the
+reference name `baller_prints_keystore` (or whatever you set in
+`codemagic.yaml`).
 
-For a stable signature (so a later APK can update the installed app), create one keystore and add GitHub Actions secrets on `furgersonjosh-afk/buildworld`:
+A debug APK does not need that keystore. The Codemagic workflow "Baller Prints
+Android debug APK" runs `assembleDebug`. On a `ballerprints-v*` tag it can
+also attach `baller-prints-debug.apk` to the GitHub Release when a
+`GITHUB_TOKEN` secret is stored in Codemagic. A debug install will not update
+over a release-signed install.
 
-- `BALLER_KEYSTORE_BASE64` — `base64 -w0 baller-prints.keystore`
-- `BALLER_STORE_PASSWORD`
-- `BALLER_KEY_ALIAS` — for example `ballerprints`
-- `BALLER_KEY_PASSWORD`
-
-```bash
-keytool -genkeypair -v \
-  -keystore baller-prints.keystore \
-  -alias ballerprints \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=Baller Prints, OU=Family, O=Furgerson, C=US"
-```
-
-Keep that file somewhere private. If the secrets are missing, the Android workflow still builds, but it signs with a new debug-style keystore each run. Those APKs install, and replacing one with the next means uninstalling the old app first.
-
-Local release builds read `prints/android/keystore.properties` (gitignored):
+Local release builds still read `prints/android/keystore.properties`
+(gitignored):
 
 ```
 storeFile=/absolute/path/baller-prints.keystore
