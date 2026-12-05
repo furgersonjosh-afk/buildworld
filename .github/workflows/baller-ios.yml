@@ -1,0 +1,38 @@
+name: Baller Prints iOS
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "prints/**"
+      - ".github/workflows/baller-ios.yml"
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Stage web assets and sync iOS
+        working-directory: prints
+        run: |
+          npm ci
+          npm run stage
+          npx cap sync ios
+
+      - name: Build an unsigned iOS Simulator app
+        working-directory: prints/ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build

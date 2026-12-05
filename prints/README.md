@@ -62,4 +62,5 @@ Designer and license for every file are in `catalog.json` (CC0, CC BY, and one
 CC BY-NC family ornament).
 
 The Android app that can send a print over home Wi-Fi is documented in
-`ANDROID.md`, including how to sideload it onto a Fire tablet.
+`ANDROID.md`, including how to sideload it onto a Fire tablet. The iPhone
+project is in `ios/` and TestFlight steps are in `IOS.md`.

@@ -9,7 +9,10 @@ const CAT_ALIAS = { "cars": "Cars & Trucks", "Cars": "Cars & Trucks", "tools": "
    fields, and it drops role:"system" messages, so Coach 7's persona is a
    hidden first user turn (kept only if it stays under the server's 4000
    character history cap) plus app for a future allowlisted server prompt.
-   Pictures: POST /api/image { prompt } -> { image: dataURL }. */
+   Pictures: POST /api/image { prompt } -> { image: dataURL }.
+   Android origin is https://localhost (already allowed). iOS origin is
+   capacitor://localhost, which the server does not allow, so the native app
+   calls the AI with CapacitorHttp and skips the browser CORS check. */
 const AI_API_BASE = "https://jax-buildworld-ai.vercel.app";
 const COACH_GREETING = "I'm Coach 7. I can help you pick a print, explain the Tina2 Plus, coach homework one step at a time, or give you a small challenge.";
 const UNSAFE_RE = /\b(porn|porno|xxx|nude|nudes|naked photo|sex tape|onlyfans|suicide|kill myself|self[- ]?harm|how to make a bomb|build a bomb|cocaine|heroin|fentanyl|child porn|csam)\b/i;
@@ -327,7 +330,7 @@ function openSettings() {
     <input id="apiKey" type="text" value="${escapeAttr(settings.apiKey || "123")}" />
     <label for="pinNew">Change parent PIN</label>
     <input id="pinNew" type="password" inputmode="numeric" maxlength="8" placeholder="Leave blank to keep the current PIN" />
-    <p class="hint">If Print cannot reach the printer, use the microSD card. The print screen names the file. Test connection and Find printer work in the Android app on the home Wi-Fi. You can reset the trophy counter here too.</p>
+    <p class="hint">If Print cannot reach the printer, use the microSD card. The print screen names the file. Test connection and Find printer work in the Android and iPhone apps on the home Wi-Fi. On iPhone, tap Allow when asked to find devices on the local network. You can reset the trophy counter here too.</p>
     <div class="actions">
       <button class="btn print" id="saveBtn" type="button">Save</button>
       <button class="btn close" id="testPrinter" type="button">Test connection</button>
@@ -399,7 +402,7 @@ async function testPrinterFromSettings() {
 
 async function findPrinterFromSettings() {
   if (!BallerPrinter.isNativeApp()) {
-    settingsStatus("err", "Finding the printer on Wi-Fi only works in the Baller Prints Android app. On this page, type the printer IP or use the SD card.");
+    settingsStatus("err", "Finding the printer on Wi-Fi only works in the Baller Prints Android or iPhone app. On this page, type the printer IP or use the SD card.");
     return;
   }
   const prefix = BallerPrinter.subnetOf($("printerIp").value) || "192.168.1";
@@ -595,9 +598,35 @@ function closeCoach() {
   if (btn) btn.focus();
 }
 
+async function aiFetch(url, init) {
+  const options = init || {};
+  const native = window.BallerPrinter && BallerPrinter.isNativeApp() && window.Capacitor && typeof window.Capacitor.nativePromise === "function";
+  if (!native) return fetch(url, options);
+  let data;
+  if (options.body) {
+    try { data = JSON.parse(options.body); } catch (e) { data = options.body; }
+  }
+  if (data && typeof data === "object" && data.stream) data.stream = false;
+  const payload = {
+    url: url,
+    method: options.method || "GET",
+    headers: Object.assign({ "Content-Type": "application/json" }, options.headers || {}),
+    connectTimeout: 20000,
+    readTimeout: 90000,
+    responseType: "text"
+  };
+  if (data !== undefined) payload.data = data;
+  const res = await window.Capacitor.nativePromise("CapacitorHttp", "request", payload);
+  const raw = res && res.data != null ? res.data : "";
+  const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+  const headers = (res && res.headers) || {};
+  const ctype = headers["content-type"] || headers["Content-Type"] || "application/json";
+  return new Response(text, { status: (res && res.status) || 0, headers: { "Content-Type": ctype } });
+}
+
 async function checkAISetup() {
   try {
-    const r = await fetch(aiEndpoint("/api/chat"), { method: "GET", credentials: "include" });
+    const r = await aiFetch(aiEndpoint("/api/chat"), { method: "GET", credentials: "include" });
     const data = await r.json().catch(() => ({}));
     aiReady = !!(r.ok && data && data.setup !== false);
     if (data && data.pictures === false) aiPictures = false;
@@ -627,7 +656,7 @@ function abortAfter(ms) {
 }
 
 async function postChat(body, onDelta, signal) {
-  const r = await fetch(aiEndpoint("/api/chat"), {
+  const r = await aiFetch(aiEndpoint("/api/chat"), {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
@@ -785,7 +814,7 @@ async function drawIdea(seedText, existingRow) {
   const host = existingRow || bubble.row;
   try {
     const ctrl = abortAfter(90000);
-    const r = await fetch(aiEndpoint("/api/image"), {
+    const r = await aiFetch(aiEndpoint("/api/image"), {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },

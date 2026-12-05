@@ -46,6 +46,7 @@ jobs:
         working-directory: prints
         run: |
           npm ci
+          npm run stage
           npx cap sync android
 
       - name: Signing keystore

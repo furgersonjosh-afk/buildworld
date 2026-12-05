@@ -330,7 +330,7 @@
 
   async function findPrinter(prefix, apiKey, onProgress) {
     if (!isNativeApp()) {
-      throw new Error("Finding the printer on Wi-Fi only works in the Baller Prints Android app.");
+      throw new Error("Finding the printer on Wi-Fi only works in the Baller Prints Android or iPhone app.");
     }
     const base = String(prefix || "").trim().replace(/\.$/, "");
     if (!/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(base)) {

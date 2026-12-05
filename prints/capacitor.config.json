@@ -11,9 +11,17 @@
     "captureInput": true,
     "webContentsDebuggingEnabled": false
   },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0E0E0E"
+  },
   "plugins": {
     "CapacitorHttp": {
       "enabled": false
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
     }
   }
 }
