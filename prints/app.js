@@ -108,6 +108,7 @@ function syncScrollLock() {
 }
 
 function registerPrintsWorker() {
+  if (window.BallerPrinter && BallerPrinter.isNativeApp()) return;
   if (!("serviceWorker" in navigator)) return;
   if (location.protocol === "file:") return;
   const opts = { scope: "./", updateViaCache: "none" };
@@ -200,6 +201,10 @@ function openDetail(item, opts = {}) {
 }
 
 function closeSheet() {
+  if (window.BallerPrinter) {
+    BallerPrinter.stopWatch();
+    BallerPrinter.stopScan();
+  }
   $("overlay").classList.add("hidden");
   $("sheet").innerHTML = "";
   syncScrollLock();
@@ -235,24 +240,27 @@ async function startPrint(item, forceFail) {
     const gcodeRes = await fetch("gcode/" + encodeURIComponent(item.filename));
     if (!gcodeRes.ok) throw new Error("Could not load the print file");
     const blob = await gcodeRes.blob();
-    const form = new FormData();
-    form.append("file", new File([blob], item.filename, { type: "text/plain" }));
-    const url = "http://" + ip + "/api/files/local?print=true";
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 15000);
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "X-Api-Key": settings.apiKey || "123" },
-      body: form,
-      signal: ctrl.signal
-    });
-    clearTimeout(t);
-    if (!res.ok) throw new Error("Printer said no (" + res.status + ")");
+    const res = await BallerPrinter.uploadAndPrint(ip, settings.apiKey || "123", blob, item.filename);
+    if (!res.status || res.status < 200 || res.status >= 300) {
+      throw new Error("Printer said no (" + (res.status || "no reply") + ")");
+    }
     status.className = "status ok";
     status.textContent = "SIUUU! The printer should start soon. Stay nearby and do not touch the hot nozzle.";
+    if (BallerPrinter.isNativeApp()) {
+      BallerPrinter.watchJob(ip, settings.apiKey || "123", (message) => {
+        const live = $("status");
+        if (!live) return;
+        live.hidden = false;
+        live.className = /problem|Couldn't/.test(message) ? "status err" : "status ok";
+        live.textContent = message;
+      });
+    }
   } catch (err) {
     console.warn("Print failed");
-    showFail(item.filename);
+    const native = BallerPrinter.isNativeApp();
+    showFail(item.filename, native
+      ? "The app could not send this file to the printer."
+      : "The tablet could not send this file to the printer. That happens a lot, and it is not your fault.");
   }
 }
 
@@ -270,7 +278,9 @@ function showFail(filename, extra) {
   line.textContent = fallbackMessage(filename);
   const note = document.createElement("p");
   note.className = "fail-note";
-  note.textContent = "A grown-up can copy that file onto the printer's microSD card and start it on the printer. This page is secure, so the browser usually blocks sending it straight to the printer.";
+  note.textContent = (window.BallerPrinter && BallerPrinter.isNativeApp())
+    ? "Ask a grown-up to copy that file onto the printer's microSD card and start it on the printer. The debug notes in grown-up settings show what the printer answered."
+    : "A grown-up can copy that file onto the printer's microSD card and start it on the printer. This page is secure, so the browser usually blocks sending it straight to the printer. The Android app can send it over Wi-Fi.";
   status.append(lead, line, note);
   if (printBtn) printBtn.disabled = false;
 }
@@ -317,13 +327,21 @@ function openSettings() {
     <input id="apiKey" type="text" value="${escapeAttr(settings.apiKey || "123")}" />
     <label for="pinNew">Change parent PIN</label>
     <input id="pinNew" type="password" inputmode="numeric" maxlength="8" placeholder="Leave blank to keep the current PIN" />
-    <p class="hint">If Print cannot reach the printer, use the microSD card. The print screen names the file. You can reset the trophy counter here too.</p>
+    <p class="hint">If Print cannot reach the printer, use the microSD card. The print screen names the file. Test connection and Find printer work in the Android app on the home Wi-Fi. You can reset the trophy counter here too.</p>
     <div class="actions">
       <button class="btn print" id="saveBtn" type="button">Save</button>
+      <button class="btn close" id="testPrinter" type="button">Test connection</button>
+      <button class="btn close" id="findPrinter" type="button">Find printer</button>
       <button class="btn close" id="resetGoals" type="button">Reset goals</button>
       <button class="btn close" id="closeBtn" type="button">Back</button>
     </div>
     <div id="status" hidden class="status" role="status"></div>
+    <details class="printer-debug-wrap">
+      <summary>Printer debug</summary>
+      <p class="hint">What the printer answered, for a grown-up. The API key is not written here.</p>
+      <pre id="printerDebug" class="printer-debug"></pre>
+      <button class="btn close" id="clearDebug" type="button">Clear debug</button>
+    </details>
   `;
   $("overlay").classList.remove("hidden");
   syncScrollLock();
@@ -347,6 +365,56 @@ function openSettings() {
     status.className = "status ok";
     status.textContent = "Saved. You can close this and try a print.";
   });
+  const debugEl = $("printerDebug");
+  if (debugEl) debugEl.textContent = BallerPrinter.formatLog();
+  $("clearDebug").addEventListener("click", () => BallerPrinter.clearDebug());
+  $("testPrinter").addEventListener("click", () => testPrinterFromSettings());
+  $("findPrinter").addEventListener("click", () => findPrinterFromSettings());
+}
+
+function settingsStatus(kind, text) {
+  const status = $("status");
+  if (!status) return;
+  status.hidden = false;
+  status.className = "status " + kind;
+  status.textContent = text;
+}
+
+async function testPrinterFromSettings() {
+  const ip = $("printerIp").value.trim();
+  const apiKey = ($("apiKey").value.trim() || "123");
+  settingsStatus("busy", BallerPrinter.isNativeApp()
+    ? "Asking the printer if it is there…"
+    : "Trying the printer from this browser…");
+  try {
+    const message = await BallerPrinter.testConnection(ip, apiKey);
+    settingsStatus("ok", message);
+  } catch (err) {
+    const why = (err && err.message) ? err.message : "Could not reach the printer.";
+    settingsStatus("err", BallerPrinter.isNativeApp()
+      ? why
+      : why + " Browsers usually block this. Use the Baller Prints Android app on the same Wi-Fi, or the SD card.");
+  }
+}
+
+async function findPrinterFromSettings() {
+  if (!BallerPrinter.isNativeApp()) {
+    settingsStatus("err", "Finding the printer on Wi-Fi only works in the Baller Prints Android app. On this page, type the printer IP or use the SD card.");
+    return;
+  }
+  const prefix = BallerPrinter.subnetOf($("printerIp").value) || "192.168.1";
+  settingsStatus("busy", "Looking for a printer on " + prefix + ".x. This can take a minute.");
+  try {
+    const found = await BallerPrinter.findPrinter(prefix, $("apiKey").value.trim() || "123", (done, total) => {
+      if ($("status")) settingsStatus("busy", "Looking for a printer… checked " + done + " of " + total + ".");
+    });
+    if ($("printerIp")) $("printerIp").value = found.ip;
+    settings = { ...settings, printerIp: found.ip, apiKey: ($("apiKey") && $("apiKey").value.trim()) || settings.apiKey || "123" };
+    saveSettings(settings);
+    settingsStatus("ok", "Found a printer at " + found.ip + (found.detail ? " (" + found.detail + ")." : "."));
+  } catch (err) {
+    settingsStatus("err", (err && err.message) ? err.message : "No printer found.");
+  }
 }
 
 function escapeHtml(s) {
