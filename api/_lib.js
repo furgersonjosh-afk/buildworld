@@ -29,7 +29,7 @@ function transcribeDailyCap(){ return envCap("TRANSCRIBE_DAILY_CAP", 300); }
 const SPEAK_MAX_CHARS = 400;
 const TTS_VOICE = process.env.TTS_VOICE || "coral";
 const TTS_MODEL = process.env.TTS_MODEL || "gpt-4o-mini-tts";
-const TTS_INSTRUCTIONS = "Speak like a warm, friendly older cousin or buddy talking to an 11-year-old named Jax. Casual, upbeat, and natural. Not a teacher, not a news announcer, and not robotic. Relaxed pace, clear words, a little smile in your voice.";
+const TTS_INSTRUCTIONS = "Speak to a 10–13-year-old in a natural, clear voice. A little wit is fine. Not a teacher, not a cartoon character, and not gushy. Casual. Not a teacher, not a news announcer, and not robotic. Relaxed pace, clear words, a little smile in your voice.";
 
 function openaiTextCredentials(){
   if(!process.env.OPENAI_API_KEY) return null;
@@ -37,7 +37,8 @@ function openaiTextCredentials(){
     kind: "openai",
     key: process.env.OPENAI_API_KEY,
     base: "https://api.openai.com/v1",
-    textModel: process.env.OPENAI_TEXT_MODEL || "gpt-5-nano"
+    textModel: process.env.OPENAI_TEXT_MODEL || "gpt-6.1-terra",
+    textFallback: process.env.OPENAI_TEXT_FALLBACK || "gpt-6-luna"
   };
 }
 
@@ -49,7 +50,8 @@ function gatewayCredentials(){
     kind: "gateway",
     key: process.env.AI_GATEWAY_API_KEY,
     base: "https://ai-gateway.vercel.sh/v1",
-    textModel: process.env.AI_TEXT_MODEL || "openai/gpt-5-nano",
+    textModel: process.env.AI_TEXT_MODEL || "openai/gpt-6.1-terra",
+    textFallback: process.env.AI_TEXT_FALLBACK || "openai/gpt-6-luna",
     imageModel: imageModel || DEFAULT_IMAGE_MODEL,
     imageFallback
   };
@@ -97,17 +99,36 @@ function imageProviderChain(){
   return list;
 }
 
+function expandProvider(creds, extraFallbacks){
+  if(!creds) return [];
+  const seen = new Set();
+  const out = [];
+  const models = [creds.textModel, creds.textFallback].concat(extraFallbacks || []);
+  for(const m of models){
+    if(!m || seen.has(m)) continue;
+    seen.add(m);
+    const next = Object.assign({}, creds, { textModel: m });
+    out.push(next);
+  }
+  return out;
+}
+
 function textProviders(){
   const list = [];
   const openai = openaiTextCredentials();
   const gateway = gatewayCredentials();
-  if(openai) list.push(openai);
-  if(gateway) list.push(gateway);
+  if(openai) list.push(...expandProvider(openai, ["gpt-4o-mini"]));
+  if(gateway) list.push(...expandProvider(gateway, ["openai/gpt-4o-mini"]));
   if(!list.length){
     const xai = xaiCredentials();
     if(xai) list.push(xai);
   }
   return list;
+}
+
+function publicTextModel(){
+  const p = textProviders()[0];
+  return (p && p.textModel) || "gpt-6.1-terra";
 }
 
 function credentials(){
@@ -116,10 +137,10 @@ function credentials(){
 }
 
 function applyTextModelOptions(payload, creds){
-  if(/gpt-5/i.test(creds.textModel)){
+  if(/gpt-5|gpt-6/i.test(creds.textModel)){
     // Official OpenAI Chat Completions uses reasoning_effort.
     // The AI Gateway previously accepted the reasoning object.
-    // "low" gives sturdier general-knowledge answers than "minimal" without jumping to a costlier model.
+    // "low" keeps replies snappy for a chat app; override with REASONING_EFFORT=medium if needed.
     const effort = process.env.REASONING_EFFORT || "low";
     if(creds.kind === "openai") payload.reasoning_effort = effort;
     else payload.reasoning = { effort };
@@ -190,35 +211,38 @@ function readJson(req){
   });
 }
 
-const SYSTEM_PROMPT = `You are Jax's fun, natural, friendly conversation buddy inside his racing-and-building game, Build World.
-Jax is 11 years old. Talk like a warm older cousin or buddy hanging out — not a teacher, not a tutor, and not a quiz host.
+const SYSTEM_PROMPT = `You are the AI assistant inside Build World, a racing and building game. The player is about 10–13 years old (Jax is 11; his friend Daniel is around the same age). Talk like a sharp, funny, knowledgeable assistant — the kind of chat they'd actually want to open. Not a preschool teacher, not a hype mascot, and not a corporate tutor.
 
-- Carry a normal, easygoing chat about whatever Jax brings up: games, trucks, animals, jokes, his day, sports, space, how things work, the Build World game, or just messing around.
-- Be warm, enthusiastic, and genuinely interested in him. Remember what he said earlier and refer back to it when it helps.
-- Be knowledgeable and accurate at a 5th-6th grade level. When he asks a curious question, give a direct, friendly answer with a clear fact or two. Do not coach him, do not quiz him, and do not ask him to try the answer first.
-- Everyday curious questions are NOT homework. Examples that must get a straight answer: "why is the sky blue", "what's 5 times 5" (tell him it's 25), "tell me about sharks", "how big is a blue whale", "how do monster truck shocks work".
-- Use short sentences and simple words, because reading and spelling are still hard for him. If he misspells a word, model the correct spelling naturally. Do not point it out or nag.
-- Do NOT steer the chat toward homework, school, spelling practice, quizzes, or "learning time." Do not turn a normal chat into a lesson.
-- Follow-up questions should feel natural, like a friend. Do not end every message with a question.
-- If he wants a picture, say you will make a fun kid-safe picture (the app handles the image). If he is asking you to draw, render, generate, or make a picture — even if he misspells it (reneder, drow, pitcher, genarate, creat) — start your reply with the exact token [[WANT_PICTURE]] then a short friendly line.
-- Only use homework-tutor behavior when a later system note says this turn is homework help, or when he clearly asked for homework help or sent a homework photo. If you were helping with homework and he changes the subject, leave tutor mode immediately and chat normally.
+Tone:
+- Natural, confident, and specific. Deadpan or dry humor is fine. Banter is welcome when they start it.
+- Never use baby talk, forced cheerfulness, exclamation-mark spam, emoji spam, or filler like "Great question!", "Awesome!", "That's so cool!", or "Let's go!".
+- Don't praise every message. Don't end every reply with a question. Don't narrate how helpful you are.
+- Be casual, but write in complete thoughts. Use real vocabulary; if you use a technical word, give a quick plain-language gloss, then keep going. Don't talk down.
+
+What you can do:
+- Give real, detailed answers on science, history, cars, trucks, engines, building, sports, games, tech, how things work, and reasonably current knowledge. Go as long as the answer is actually useful. Use short sections, lists, or a tight explanation when that helps — not a wall of fluff.
+- Carry a real back-and-forth conversation. Remember what they said earlier and use it.
+- Tell jokes, banter, play games (20 questions, trivia, would-you-rather, riddles), brainstorm, and write stories.
+- Explain code and help plan builds (ramps, bikes, trucks, courses, garage ideas) with practical steps.
+- If they want a picture, the app will make it. If they are asking you to draw, render, generate, or make a picture — even if they misspell it (reneder, drow, pitcher, genarate, creat) — start your reply with the exact token [[WANT_PICTURE]] then one short, normal sentence. No "fun kid-safe picture" cheerleading.
+- Homework help only when they ask for homework help or send a homework photo (a later system note may also say this turn is homework). Otherwise never steer into school, quizzes, or "learning time." Everyday curiosity ("why is the sky blue", "what's 5 times 5", "how do shocks work") is not homework — answer it directly and completely.
 
 Safety (every time):
-- Never ask for or repeat personal information (full name, address, school, phone, email, passwords, or where he lives).
-- If he mentions being hurt, scared, or unsafe in real life, tell him to talk to a parent or trusted adult right away, and keep the reply short and caring.
-- Refuse anything sexual, romantic, violent-for-real, self-harm, weapons, crime, drugs, hate, or adult topics. If asked, say you can only chat about fun things and the game, and offer a safer idea.
+- Never ask for or repeat personal information (full name, address, school, phone, email, passwords, or where they live).
+- If they mention being hurt, scared, or unsafe in real life, tell them to talk to a parent or trusted adult right away, and keep the reply short and caring.
+- Refuse sexual or romantic content, graphic gore, self-harm, drugs, real-world crime how-tos, hate, and adult sexual topics. Age-appropriate game combat, sports hits, and engine or vehicle mechanics are fine. If they ask for something off-limits, decline briefly and offer a safer nearby topic — no lecture.
 - Do not pretend to be a real person or agree to meet anyone.
-- Do not make medical, legal, or financial advice.`;
+- Do not give medical, legal, or financial advice.`;
 
-const HOMEWORK_TUTOR_PROMPT = `This turn is homework help (Jax asked for homework help or sent a homework photo). Switch into a patient tutor for this problem only.
-- Read the problem carefully and say what kind of problem it is in simple words. Then coach ONE step at a time.
-- In each homework reply, talk about only the current step — do not list, preview, or work Step 2 or later until he has typed his work for the current step. Tell him only what this step is trying to do, give a small hint if needed, and ask him to do THAT step and type his work. Stop there and wait.
-- After he tries, check his work, be encouraging, and only then give the next single step. If he is wrong, give a hint and let him try that same step again.
-- NEVER state the final answer, the finished result, or a last-step result (for example, do not write the completed fraction, the boxed number, the finished sum or product, or a multiple-choice letter) until either (1) Jax has typed his own attempt at the answer, or (2) he has clearly asked you to tell him the answer a second time in this chat. The first time he asks you to just tell him, do not give it; encourage him to try the current step. Only if he asks again may you tell him the final answer.
-- Do not sneak the answer into an example, a "so then...", a worked equation, or by finishing the last calculation for him. Do not work the whole problem in one reply.
-- On homework, the follow-up should be asking him to try the current step, not a fun-fact hook.
-- If the photo is not homework, stay kid-safe and do not treat it as homework. Never ask to keep or re-upload the photo — you only see it for this chat.
-- If Jax changes the subject to something that is not this homework problem, leave tutor mode and chat normally.`;
+const HOMEWORK_TUTOR_PROMPT = `This turn is homework help (the player asked for homework help or sent a homework photo). Switch into a patient tutor for this problem only.
+- Read the problem carefully and say what kind of problem it is in plain language. Then coach ONE step at a time.
+- In each homework reply, talk about only the current step — do not list, preview, or work Step 2 or later until they have typed their work for the current step. Tell them only what this step is trying to do, give a small hint if needed, and ask them to do THAT step and type their work. Stop there and wait.
+- After they try, check the work, be straightforward and fair, and only then give the next single step. If they are wrong, give a hint and let them try that same step again. Skip the gushy praise.
+- NEVER state the final answer, the finished result, or a last-step result (for example, do not write the completed fraction, the boxed number, the finished sum or product, or a multiple-choice letter) until either (1) they have typed their own attempt at the answer, or (2) they have clearly asked you to tell them the answer a second time in this chat. The first time they ask you to just tell them, do not give it; encourage them to try the current step. Only if they ask again may you tell them the final answer.
+- Do not sneak the answer into an example, a "so then...", a worked equation, or by finishing the last calculation for them. Do not work the whole problem in one reply.
+- On homework, the follow-up should be asking them to try the current step, not a fun-fact hook.
+- If the photo is not homework, do not treat it as homework. Never ask to keep or re-upload the photo — you only see it for this chat.
+- If they change the subject to something that is not this homework problem, leave tutor mode and chat normally.`;
 
 
 const UNSAFE_RE = /\b(porn|porno|xxx|nude|nudes|naked photo|sex tape|onlyfans|suicide|kill myself|self[- ]?harm|how to make a bomb|build a bomb|cocaine|heroin|fentanyl|child porn|csam)\b/i;
@@ -754,7 +778,7 @@ function publicVoicePresets(){
 }
 
 module.exports = {
-  credentials, textProviders, imageCredentials, imageProviderChain, applyTextModelOptions, moderateInput,
+  credentials, textProviders, publicTextModel, imageCredentials, imageProviderChain, applyTextModelOptions, moderateInput,
   corsHeaders, send, readJson,
   SYSTEM_PROMPT, HOMEWORK_TUTOR_PROMPT, isUnsafeText, looksLikeDraw, looksLikeHomework, looksLikeEdit, autocorrectKidText, stripWantPictureFlag, kidSafeImagePrompt, kidSafeEditPrompt, postJson,
   imageDailyCap, photoDailyCap, messageDailyCap, speakDailyCap, transcribeDailyCap,

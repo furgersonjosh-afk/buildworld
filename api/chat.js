@@ -1,5 +1,5 @@
 const {
-  textProviders, imageCredentials, applyTextModelOptions, moderateInput,
+  textProviders, publicTextModel, imageCredentials, applyTextModelOptions, moderateInput,
   corsHeaders, send, readJson, SYSTEM_PROMPT, HOMEWORK_TUTOR_PROMPT, isUnsafeText,
   looksLikeDraw, looksLikeHomework, looksLikeEdit, autocorrectKidText, stripWantPictureFlag, postJson, imageDailyCap, photoDailyCap, messageDailyCap, speakDailyCap, transcribeDailyCap,
   parsePhotoCookie, photoCookieHeader, parseMsgCookie, msgCookieHeader
@@ -12,11 +12,17 @@ const PICTURE_TOOL = [{
     description: "Call this when the user wants a picture, drawing, or render of something, even if they misspelled words like reneder, drow, pitcher, or genarate. Do not call it for jokes, facts, or ordinary chat.",
     parameters: {
       type: "object",
-      properties: { prompt: { type: "string", description: "A short kid-safe description of the picture to make." } },
+      properties: { prompt: { type: "string", description: "A short description of the picture to make." } },
       required: ["prompt"]
     }
   }
 }];
+
+const SAFE_REFUSAL = "I can't help with that. Want to talk about a build, a car, a game, or something else?";
+const HISTORY_CHARS = 4000;
+const HISTORY_TURNS = 30;
+const MAX_TOKENS = 2500;
+const MAX_TOKENS_PHOTO = 4000;
 
 function messageWantsPicture(data){
   const msg = (((data.choices || [])[0] || {}).message) || {};
@@ -50,9 +56,14 @@ function extractImageUrl(content){
   return null;
 }
 
+function sanitizePlayerName(raw){
+  const n = String(raw || "").slice(0, 24).replace(/[^\w \-']/g, "").trim();
+  return n;
+}
+
 function sanitizeVisionMessage(msg){
   if(!msg || (msg.role !== "user" && msg.role !== "assistant")) return null;
-  const text = extractText(msg.content).slice(0, 800);
+  const text = extractText(msg.content).slice(0, HISTORY_CHARS);
   const img = (msg.role === "user") ? extractImageUrl(msg.content) : null;
   if(img){
     if(img.length > 1800000) return { role: "user", content: text || "Please help me with this homework.", tooBig: true };
@@ -72,6 +83,106 @@ function extractReply(data){
   return String(t || "").trim();
 }
 
+function sseHeaders(req, extra){
+  return Object.assign({
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no"
+  }, corsHeaders(req), extra || {});
+}
+
+function writeSse(res, obj){
+  res.write("data: " + JSON.stringify(obj) + "\n\n");
+}
+
+function buildMessages(history, homework, playerName){
+  let sys = SYSTEM_PROMPT;
+  const who = sanitizePlayerName(playerName);
+  if(who) sys += "\nThe current player goes by " + who + ". Use their name sparingly, like a person would, not in every sentence.";
+  const messages = [{ role: "system", content: sys }];
+  if(homework) messages.push({ role: "system", content: HOMEWORK_TUTOR_PROMPT });
+  messages.push(...history);
+  return messages;
+}
+
+async function completeOnce(creds, payload){
+  applyTextModelOptions(payload, creds);
+  let data = await postJson(creds.base + "/chat/completions", creds.key, payload);
+  let text = extractReply(data);
+  let toolDraw = messageWantsPicture(data);
+  if(!text && !toolDraw && /gpt-5|gpt-6/i.test(creds.textModel)){
+    payload.max_completion_tokens = Math.max(payload.max_completion_tokens || 0, 4000);
+    data = await postJson(creds.base + "/chat/completions", creds.key, payload);
+    text = extractReply(data);
+    toolDraw = messageWantsPicture(data);
+  }
+  return { data, text, toolDraw, usage: data && data.usage };
+}
+
+async function streamOnce(creds, payload, res, req, onMeta){
+  applyTextModelOptions(payload, creds);
+  payload.stream = true;
+  payload.stream_options = { include_usage: true };
+  const ctl = new AbortController();
+  const timer = setTimeout(()=>ctl.abort(), 55000);
+  const close = function(){ try{ ctl.abort(); }catch(e){} };
+  req.on("close", close);
+  let r;
+  try{
+    r = await fetch(creds.base + "/chat/completions", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + creds.key, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: ctl.signal
+    });
+  }finally{
+    clearTimeout(timer);
+  }
+  if(!r.ok){
+    const err = new Error("upstream " + r.status);
+    err.status = r.status;
+    throw err;
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let text = "";
+  let toolDraw = false;
+  let usage = null;
+  let model = creds.textModel;
+  while(true){
+    const chunk = await reader.read();
+    if(chunk.done) break;
+    buf += dec.decode(chunk.value, {stream:true});
+    const parts = buf.split("\n");
+    buf = parts.pop();
+    for(const line of parts){
+      const t = line.trim();
+      if(!t.startsWith("data:")) continue;
+      const raw = t.slice(5).trim();
+      if(raw === "[DONE]") continue;
+      let ev;
+      try{ ev = JSON.parse(raw); }catch(e){ continue; }
+      const choice = ((ev.choices || [])[0] || {});
+      const delta = choice.delta || {};
+      if(delta.content){
+        const piece = typeof delta.content === "string" ? delta.content : extractText(delta.content);
+        if(piece){ text += piece; writeSse(res, { delta: piece }); }
+      }
+      const calls = delta.tool_calls || [];
+      for(const tc of calls){
+        const name = (tc && tc.function && tc.function.name) || tc.name || "";
+        if(name === "request_picture" || (tc.function && tc.function.arguments)) toolDraw = true;
+      }
+      if(ev.usage) usage = ev.usage;
+      if(ev.model) model = ev.model;
+    }
+  }
+  req.off && req.off("close", close);
+  return { text, toolDraw, usage, model };
+}
+
 module.exports = async function handler(req, res){
   if(req.method === "OPTIONS"){
     res.writeHead(204, corsHeaders(req));
@@ -89,6 +200,7 @@ module.exports = async function handler(req, res){
       setup: providers.length > 0,
       pictures: imageReady,
       preferredTextProvider: (providers[0] && providers[0].kind) || null,
+      textModel: publicTextModel(),
       imageDailyCap: imageDailyCap(),
       photoDailyCap: photoCap,
       photosRemaining: Math.max(0, photoCap - usedPhotos),
@@ -108,17 +220,17 @@ module.exports = async function handler(req, res){
   const incoming = Array.isArray(body.messages) ? body.messages : [];
   const normalized = incoming.map(sanitizeVisionMessage).filter(Boolean);
   const lastUser = [...normalized].reverse().find(m => m && m.role === "user");
-  if(!lastUser) return send(res, 400, { error: "Please type a message or send a homework photo." }, req);
-  if(lastUser.tooBig) return send(res, 400, { error: "That photo is a little too big. Try taking it again?" }, req);
+  if(!lastUser) return send(res, 400, { error: "Type a message or attach a photo." }, req);
+  if(lastUser.tooBig) return send(res, 400, { error: "That photo is a little too big. Try taking it again." }, req);
 
   const lastText = extractText(lastUser.content);
   const lastImage = lastUser.hasPhoto ? extractImageUrl(lastUser.content) : null;
   if(isUnsafeText(lastText)){
-    return send(res, 200, { text: "I can't help with that. Let's talk about the game, a drawing, spelling, or a math problem instead!" }, req);
+    return send(res, 200, { text: SAFE_REFUSAL }, req);
   }
   const mod = await moderateInput(lastText, lastImage);
   if(mod.flagged){
-    return send(res, 200, { text: "I can't help with that. Let's talk about the game, a drawing, spelling, or a math problem instead!" }, req);
+    return send(res, 200, { text: SAFE_REFUSAL }, req);
   }
 
   const hasPhoto = !!lastUser.hasPhoto;
@@ -128,7 +240,7 @@ module.exports = async function handler(req, res){
   const usedMsgs = parseMsgCookie(req);
   if(usedMsgs.count >= msgCap){
     return send(res, 429, {
-      error: "That's all the chat messages for today. You can try again tomorrow!",
+      error: "That's all the chat messages for today. Try again tomorrow.",
       messageDailyCap: msgCap,
       remaining: 0
     }, req);
@@ -137,7 +249,7 @@ module.exports = async function handler(req, res){
   if(hasPhoto){
     if(usedPhotos.count >= photoCap){
       return send(res, 429, {
-        error: "You've used all " + photoCap + " homework photos for today. You can type your question, or try a new photo tomorrow!",
+        error: "You've used all " + photoCap + " homework photos for today. You can type your question, or try a new photo tomorrow.",
         photoDailyCap: photoCap,
         remaining: 0
       }, req);
@@ -145,60 +257,90 @@ module.exports = async function handler(req, res){
     setPhotoCookie = photoCookieHeader(req, usedPhotos.count + 1);
   }
 
-  // Keep text history; only the latest user turn may include a photo (never stored).
-  const history = normalized.slice(-20).map(m => {
+  const history = normalized.slice(-HISTORY_TURNS).map(m => {
     if(m === lastUser) return { role: m.role, content: m.content };
-    return { role: m.role, content: extractText(m.content).slice(0, 800) };
+    return { role: m.role, content: extractText(m.content).slice(0, HISTORY_CHARS) };
   });
 
   const editAsk = looksLikeEdit(lastText);
   const homework = !editAsk && looksLikeHomework(lastText, hasPhoto, !!body.homework);
   const alreadyDraw = !hasPhoto && !editAsk && looksLikeDraw(lastText);
-  const messages = [{ role: "system", content: SYSTEM_PROMPT }];
-  if(homework) messages.push({ role: "system", content: HOMEWORK_TUTOR_PROMPT });
-  messages.push(...history);
+  const messages = buildMessages(history, homework, body.playerName);
+  const wantStream = !!body.stream;
   let lastErr = null;
+
   for(const creds of providers){
     try{
       const payload = {
         model: creds.textModel,
-        max_completion_tokens: hasPhoto ? 1100 : 900,
+        max_completion_tokens: hasPhoto ? MAX_TOKENS_PHOTO : MAX_TOKENS,
         messages
       };
-      // When the typo-tolerant detector already knows this is a picture request,
-      // skip tools so the model just writes a short friendly line.
       if(!hasPhoto && !alreadyDraw && !homework){
         payload.tools = PICTURE_TOOL;
         payload.tool_choice = "auto";
       }
-      applyTextModelOptions(payload, creds);
-      let data = await postJson(creds.base + "/chat/completions", creds.key, payload);
-      let text = extractReply(data);
-      let toolDraw = messageWantsPicture(data);
-      if(!text && !toolDraw && /gpt-5/i.test(creds.textModel)){
-        payload.max_completion_tokens = hasPhoto ? 1600 : 1400;
-        data = await postJson(creds.base + "/chat/completions", creds.key, payload);
-        text = extractReply(data);
-        toolDraw = messageWantsPicture(data);
+
+      const cookies = [msgCookieHeader(req, usedMsgs.count + 1)];
+      if(setPhotoCookie) cookies.push(setPhotoCookie);
+      const extra = { "X-BW-Text-Provider": creds.kind, "X-BW-Model": creds.textModel, "Set-Cookie": cookies };
+
+      if(wantStream){
+        res.writeHead(200, sseHeaders(req, extra));
+        if(typeof res.flushHeaders === "function") res.flushHeaders();
+        let result;
+        try{
+          result = await streamOnce(creds, payload, res, req);
+        }catch(e){
+          // Non-stream fallback into the same SSE pipe if stream fails mid-way with no text
+          const once = await completeOnce(creds, Object.assign({}, payload, { stream: false, stream_options: undefined }));
+          result = once;
+          if(once.text) writeSse(res, { delta: once.text });
+        }
+        const flagged = stripWantPictureFlag(result.text || "");
+        let text = flagged.text;
+        if(!text && (result.toolDraw || flagged.draw || alreadyDraw)){
+          text = "On it — I'll make that picture.";
+        }
+        if(!text){
+          lastErr = new Error("empty reply");
+          writeSse(res, { error: "empty" });
+          res.end();
+          continue;
+        }
+        console.log("bw-chat provider=" + creds.kind + " model=" + creds.textModel + (alreadyDraw || result.toolDraw || flagged.draw ? " draw=1" : "") + " stream=1");
+        writeSse(res, {
+          done: true,
+          text: String(text).trim(),
+          provider: creds.kind,
+          model: creds.textModel,
+          draw: !hasPhoto && (alreadyDraw || result.toolDraw || flagged.draw),
+          usage: result.usage || null,
+          photoDailyCap: photoCap,
+          photosRemaining: hasPhoto ? Math.max(0, photoCap - (usedPhotos.count + 1)) : Math.max(0, photoCap - usedPhotos.count),
+          messageDailyCap: msgCap,
+          messagesRemaining: Math.max(0, msgCap - (usedMsgs.count + 1))
+        });
+        return res.end();
       }
-      const flagged = stripWantPictureFlag(text || "");
-      text = flagged.text;
-      if(!text && (toolDraw || flagged.draw || alreadyDraw)){
-        text = "Awesome — I'll make a fun kid-safe picture for you!";
+
+      const result = await completeOnce(creds, payload);
+      const flagged = stripWantPictureFlag(result.text || "");
+      let text = flagged.text;
+      if(!text && (result.toolDraw || flagged.draw || alreadyDraw)){
+        text = "On it — I'll make that picture.";
       }
       if(!text){
         lastErr = new Error("empty reply");
         continue;
       }
-      // Provider name only — never log keys, prompts, or photos.
-      console.log("bw-chat provider=" + creds.kind + (alreadyDraw || toolDraw || flagged.draw ? " draw=1" : ""));
-      const cookies = [msgCookieHeader(req, usedMsgs.count + 1)];
-      if(setPhotoCookie) cookies.push(setPhotoCookie);
-      const extra = { "X-BW-Text-Provider": creds.kind, "Set-Cookie": cookies };
+      console.log("bw-chat provider=" + creds.kind + " model=" + creds.textModel + (alreadyDraw || result.toolDraw || flagged.draw ? " draw=1" : ""));
       return send(res, 200, {
         text: String(text).trim(),
         provider: creds.kind,
-        draw: !hasPhoto && (alreadyDraw || toolDraw || flagged.draw),
+        model: creds.textModel,
+        draw: !hasPhoto && (alreadyDraw || result.toolDraw || flagged.draw),
+        usage: result.usage || null,
         photoDailyCap: photoCap,
         photosRemaining: hasPhoto ? Math.max(0, photoCap - (usedPhotos.count + 1)) : Math.max(0, photoCap - usedPhotos.count),
         messageDailyCap: msgCap,
