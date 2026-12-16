@@ -100,8 +100,8 @@ function openaiImageCredentials(){
   };
 }
 
-// Pictures: current OpenAI image model at high quality (photoreal), then a second
-// OpenAI image model, then the gateway model that has been returning, then the slower one.
+// Pictures: gpt-image-2.6 returns 403 on this key. gpt-image-2 still answers until
+// 2027-02-10, so try it first. Grok Imagine is the backup that has been returning photos.
 function imageCredentials(){
   return openaiImageCredentials() || gatewayCredentials();
 }
@@ -110,17 +110,11 @@ function imageProviderChain(){
   const o = openaiImageCredentials();
   const g = gatewayCredentials();
   if(o){
-    const primary = supportedImageModel(o.imageModel, OPENAI_IMAGE_PRIMARY);
-    list.push({ creds: o, model: primary, quality: o.imageQuality || "high", timeout: 42000 });
-    if(primary !== OPENAI_IMAGE_BACKUP){
-      list.push({ creds: o, model: OPENAI_IMAGE_BACKUP, quality: "high", timeout: 28000 });
-    }
+    list.push({ creds: o, model: "gpt-image-2", quality: "high", timeout: 40000 });
   }
   if(g){
     const grok = (g.imageFallback && /grok/i.test(g.imageFallback)) ? g.imageFallback : "spacexai/grok-imagine-image";
-    const slow = g.imageModel && g.imageModel !== grok ? g.imageModel : null;
-    list.push({ creds: g, model: grok, timeout: 20000 });
-    if(slow) list.push({ creds: g, model: slow, timeout: 12000 });
+    list.push({ creds: g, model: grok, timeout: 25000 });
   }
   return list;
 }
@@ -795,15 +789,11 @@ function editProviderChain(){
   const o = openaiImageCredentials();
   const g = gatewayCredentials();
   if(o){
-    const primary = supportedImageModel(o.imageModel, OPENAI_IMAGE_PRIMARY);
-    list.push({ creds: o, model: primary, quality: o.imageQuality || "high", timeout: 42000 });
-    if(primary !== OPENAI_IMAGE_BACKUP){
-      list.push({ creds: o, model: OPENAI_IMAGE_BACKUP, quality: "high", timeout: 28000 });
-    }
+    list.push({ creds: o, model: "gpt-image-2", quality: "high", timeout: 45000 });
   }
   if(g){
     const grok = (g.imageFallback && /grok/i.test(g.imageFallback)) ? g.imageFallback : "spacexai/grok-imagine-image";
-    list.push({ creds: g, model: grok, timeout: 22000 });
+    list.push({ creds: g, model: grok, timeout: 25000 });
   }
   return list;
 }

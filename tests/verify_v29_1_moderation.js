@@ -26,12 +26,19 @@ assert.strictEqual(pickPreferredTextModel(["gpt-4o-mini"]), "gpt-4o-mini");
 assert.strictEqual(pickPreferredTextModel([]), TEXT_MODEL_FALLBACK);
 assert.ok(PREFERRED_TEXT_MODELS[0] === "gpt-6.1-terra");
 process.env.OPENAI_API_KEY = "sk-test-not-a-real-key";
+process.env.AI_GATEWAY_API_KEY = "gw-test-not-a-real-key";
 delete process.env.OPENAI_IMAGE_MODEL;
-const chain = require("../api/_lib").imageProviderChain();
-assert.strictEqual(chain[0].model, "gpt-image-2.6-sunburst");
+delete process.env.IMAGE_MODEL;
+delete process.env.IMAGE_MODEL_FALLBACK;
+const lib = require("../api/_lib");
+const chain = lib.imageProviderChain();
+const edits = lib.editProviderChain();
+assert.strictEqual(chain[0].model, "gpt-image-2");
 assert.strictEqual(chain[0].quality, "high");
-assert.ok(chain.some(function(s){ return s.model === "gpt-image-2.6-flare"; }));
+assert.ok(chain.some(function(s){ return /grok-imagine/.test(s.model); }));
+assert.strictEqual(edits[0].model, "gpt-image-2");
 delete process.env.OPENAI_API_KEY;
+delete process.env.AI_GATEWAY_API_KEY;
 
 // Night-race-like: official flagged true, modest violence, no graphic/sexual
 const race = decisionFromModeration({

@@ -88,7 +88,7 @@
   .vcard.sel{border-color:#f0c14a; box-shadow:0 0 0 2px rgba(240,193,74,.35)}
   .vcard.locked{opacity:.9}
   .vcard-art{height:78px; background:#0a0d16; position:relative; overflow:hidden}
-  .vcard-art img{width:100%; height:100%; object-fit:cover; display:block}
+  .vcard-art img{width:100%; height:100%; object-fit:contain; display:block; background:#0a0d16}
   .vcard-art svg{width:100%; height:100%; display:block; padding:8px 6px 2px; box-sizing:border-box}
   .vcard.locked .vcard-art img{filter:brightness(0) saturate(0); opacity:.55}
   .vcard-art .sil{position:absolute; inset:0; background:linear-gradient(180deg,#1a2033,#0b0e16)}
@@ -363,7 +363,7 @@
     .stat{padding:4px 8px; font-size:12px}
     #lvlwrap{min-width:72px}
     #screen{padding:6px max(10px,env(safe-area-inset-right)) 52px max(10px,env(safe-area-inset-left))}
-    #stage{height:min(42dvh, 220px); min-height:140px; max-height:240px}
+    #stage{height:min(48dvh, 260px); min-height:168px; max-height:280px}
     .chat-launch{padding:8px 12px; margin-bottom:6px}
     .chat-launch b{font-size:16px}
     .chat-launch span{font-size:11px}
@@ -820,7 +820,91 @@ function vehicleCardArt(k, locked){
     body = `<path d="M6 26 l8-8 h14 l8-6 h10 l8 10 v8 h-48 z" fill="${paint}" stroke="${stroke}" stroke-width="1.2"/><path d="M28 12 l6-4 h10 l5 8 H30 z" fill="#9ec9e8" opacity=".5"/><circle cx="16" cy="32" r="5.5" fill="#111"/><circle cx="46" cy="32" r="5.5" fill="#111"/><circle cx="16" cy="32" r="2.2" fill="#9aa0a8"/><circle cx="46" cy="32" r="2.2" fill="#9aa0a8"/>`;
   }
   const dim = locked ? `style="filter:grayscale(1) brightness(.45)"` : "";
-  return `<svg viewBox="0 0 60 40" ${dim} aria-hidden="true">${body}</svg>`;
+  return `<img class="vthumb" data-vthumb="${k}" alt="" hidden><svg viewBox="0 0 60 40" ${dim} aria-hidden="true">${body}</svg>`;
+}
+const _vthumbCache = {};
+let _vthumbR = null;
+function _vthumbRenderer(){
+  if(_vthumbR) return _vthumbR;
+  const r = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+  r.setPixelRatio(1); r.setSize(240, 140);
+  if(THREE.SRGBColorSpace) r.outputColorSpace = THREE.SRGBColorSpace;
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.1));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(4, 6, 5); scene.add(dl);
+  const cam = new THREE.PerspectiveCamera(28, 240/140, 0.1, 80);
+  _vthumbR = {r, scene, cam};
+  return _vthumbR;
+}
+function _shotGroupThumb(g){
+  const T = _vthumbRenderer();
+  const box = new THREE.Box3().setFromObject(g);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  g.position.sub(center);
+  T.scene.add(g);
+  const dist = Math.max(size.x, size.y, size.z) * 1.35 || 4;
+  T.cam.position.set(dist * 0.85, dist * 0.42, dist);
+  T.cam.lookAt(0, size.y * 0.05, 0);
+  T.r.render(T.scene, T.cam);
+  const gl = T.r.getContext();
+  const pix = new Uint8Array(4);
+  try{ gl.readPixels(120, 70, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pix); }catch(e){}
+  const url = (pix[0] + pix[1] + pix[2] > 12) ? T.r.domElement.toDataURL("image/png") : "";
+  T.scene.remove(g);
+  return url;
+}
+function _showVThumb(el, url){
+  if(!el || !url || url.length < 80) return;
+  el.src = url;
+  el.hidden = false;
+  const svg = el.parentElement && el.parentElement.querySelector("svg");
+  if(svg) svg.style.display = "none";
+}
+function fillGarageThumbs(){
+  const els = Array.from(document.querySelectorAll("[data-vthumb]"));
+  const queue = [];
+  els.forEach(el=>{
+    const k = el.getAttribute("data-vthumb");
+    const paint = vehiclePaintColor(k);
+    const key = k + "|" + paint;
+    if(_vthumbCache[key]){ _showVThumb(el, _vthumbCache[key]); return; }
+    if(typeof isRaceCarType === "function" && isRaceCarType(k) && !CAR_MODELS[k]){
+      try{
+        const url = raceCarThumbURL(k, paint);
+        _vthumbCache[key] = url;
+        _showVThumb(el, url);
+      }catch(e){}
+      return;
+    }
+    if(CAR_MODELS[k]) queue.push({el, k, paint, key, src: CAR_MODELS[k]});
+  });
+  const first = {car:0, supercar:1, muscle:2, moto:3, crawler:4, lmp1:5, gtr34:6, classic70:7, outlaw69:8};
+  queue.sort((a,b)=>(first[a.k]??50)-(first[b.k]??50));
+  const loader = (typeof getGLTFLoader === "function") ? getGLTFLoader() : null;
+  const step = ()=>{
+    const job = queue.shift();
+    if(!job || !loader) return;
+    if(_vthumbCache[job.key]){ _showVThumb(job.el, _vthumbCache[job.key]); step(); return; }
+    loader.load(job.src, gltf=>{
+      try{
+        const g = gltf.scene.clone(true);
+        g.traverse(o=>{
+          if(!o.isMesh || !o.material) return;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach(m=>{
+            if(m && m.color && /paint|body|primary/i.test(m.name || o.name || "")) m.color.set(job.paint);
+          });
+        });
+        const url = _shotGroupThumb(g);
+        _vthumbCache[job.key] = url;
+        document.querySelectorAll('[data-vthumb="'+job.k+'"]').forEach(n=>_showVThumb(n, url));
+      }catch(e){}
+      setTimeout(step, 20);
+    }, undefined, ()=>setTimeout(step, 20));
+  };
+  step();
 }
 function garageVehicleKeys(){
   normalizeOwnedVehicles();
@@ -1616,7 +1700,7 @@ function showroomInit(){
 
   const controls=new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping=true; controls.dampingFactor=0.08;
-  controls.autoRotate=true; controls.autoRotateSpeed=0.45;
+  controls.autoRotate=false; controls.autoRotateSpeed=0;
   controls.enablePan=false;
   controls.minDistance=3.6;
   controls.maxDistance=6.35;
@@ -1634,7 +1718,7 @@ function showroomInit(){
   });
   SR={renderer,scene,camera,controls,carGroup:null,raf:null,ledMats,ledLight,quality:q,floorMat,upperWallMat,_cine:1,shopProps:[]};
   try{ window.SR = SR; }catch(e){}
-  startShowroomCinematic(SR);
+  frameShowroomCamera(SR);
   try{ getGLTFLoader(); }catch(e){}
   loadShowroomPBR(SR);
   addShowroomRaceShopExtras(SR);
@@ -3391,11 +3475,25 @@ function buildProceduralCar(g,type,c){
   }
 }
 
+function frameShowroomCamera(sr){
+  if(!sr || !sr.camera || !sr.controls) return;
+  sr._cine = 0;
+  sr.controls.autoRotate = false;
+  const target = new THREE.Vector3(0, 0.85, 0.15);
+  sr.controls.target.copy(target);
+  sr.camera.position.set(2.15, 1.35, 4.55);
+  sr.camera.near = 0.2;
+  sr.camera.far = 60;
+  sr.camera.lookAt(target);
+  sr.camera.updateProjectionMatrix();
+  sr.controls.update();
+}
 function showroomResize(){
   const sr=SR, stage=$("#stage"); if(!sr||!stage) return;
   const w=stage.clientWidth||320, h=stage.clientHeight||240;
   sr.renderer.setSize(w,h,false);
-  sr.camera.aspect=w/h; sr.camera.updateProjectionMatrix();
+  sr.camera.aspect=w/h;
+  frameShowroomCamera(sr);
 }
 
 function showroomLoop(){
@@ -3696,6 +3794,7 @@ function garageScreen(){
 
 function wireGarage(){
   document.querySelectorAll("[data-vehicle]").forEach(b=>b.onclick=()=>selectVehicle(b.dataset.vehicle));
+  try{ fillGarageThumbs(); }catch(e){}
   document.querySelectorAll("[data-engine]").forEach(b=>b.onclick=()=>selectEngine(b.dataset.engine));
   document.querySelectorAll("[data-paint]").forEach(b=>b.onclick=()=>{ cfg(state.current).paint=b.dataset.paint; save(); render(); });
   document.querySelectorAll("[data-wheel]").forEach(b=>b.onclick=()=>{ cfg(state.current).wheel=b.dataset.wheel; save(); render(); });
