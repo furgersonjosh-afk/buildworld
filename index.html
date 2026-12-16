@@ -87,8 +87,10 @@
   .vcard{position:relative; display:flex; flex-direction:column; background:#12182c; border:1px solid #2c3a68; border-radius:14px; overflow:hidden; padding:0; text-align:left; color:inherit; min-height:0}
   .vcard.sel{border-color:#f0c14a; box-shadow:0 0 0 2px rgba(240,193,74,.35)}
   .vcard.locked{opacity:.9}
-  .vcard-art{height:78px; background:#0a0d16; position:relative; overflow:hidden}
-  .vcard-art img{width:100%; height:100%; object-fit:contain; display:block; background:#0a0d16}
+  .vcard-art{height:78px; background:#12182e; position:relative; overflow:hidden}
+  .vcard-art svg{position:relative; z-index:0}
+  .vcard-art img.vthumb{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:transparent; z-index:1}
+  .vcard-art img.vthumb[hidden]{display:none !important}
   .vcard-art svg{width:100%; height:100%; display:block; padding:8px 6px 2px; box-sizing:border-box}
   .vcard.locked .vcard-art img{filter:brightness(0) saturate(0); opacity:.55}
   .vcard-art .sil{position:absolute; inset:0; background:linear-gradient(180deg,#1a2033,#0b0e16)}
@@ -571,10 +573,10 @@ const VEHICLES = {
   supercar:{name:"Apex GT",    emoji:"🏎️", level:2, cost:240, weight:88,  grip:64, parts:["spoiler","lights"]},
   muscle:  {name:"Brawler V8", emoji:"🚙", level:3, cost:300, weight:124, grip:58, parts:["spoiler","lights"]},
   police:  {name:"Police Cruiser", emoji:"🚓", level:3, cost:350, weight:112, grip:62, parts:["spoiler","lights"]},
-  crawler:   {name:"TRX Predator 4x4",     emoji:"🛻", level:1, cost:0,   weight:175, grip:82, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","rollcage","toolbox","flatbed","tank","crane"]},
+  crawler:   {name:"Ridgeclaw 4x4",       emoji:"🛻", level:1, cost:0,   weight:175, grip:82, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","rollcage","toolbox","flatbed","tank","crane"]},
   bouncer:   {name:"Viper Rock Bouncer",   emoji:"🦂", level:1, cost:0,   weight:152, grip:90, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","toolbox","crane"]},
   classic70: {name:"'78 Outlaw Squarebody",emoji:"🤠", level:1, cost:0,   weight:168, grip:84, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","rollcage","toolbox","flatbed"]},
-  outlaw69:  {name:"'69 Trail Mustang 4x4",emoji:"🐎", level:1, cost:0,   weight:146, grip:86, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","spoiler"]},
+  outlaw69:  {name:"'69 Trail Stallion 4x4",emoji:"🐎", level:1, cost:0,   weight:146, grip:86, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","spoiler"]},
   barn72:    {name:"'72 Barn-Find Dually", emoji:"🏚️", level:1, cost:0,   weight:185, grip:94, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","rollcage","toolbox","flatbed","crane"]},
   lmp1:      {name:"Gamma Lucille '67 LMP",emoji:"🏎️", level:1, cost:0,   weight:85,  grip:96, parts:["spoiler","lights","underglow"]},
   m40:       {name:"Fabrizio M40 '92",     emoji:"🇮🇹", level:1, cost:180, weight:92,  grip:92, parts:["spoiler","lights","underglow"]},
@@ -826,14 +828,24 @@ const _vthumbCache = {};
 let _vthumbR = null;
 function _vthumbRenderer(){
   if(_vthumbR) return _vthumbR;
-  const r = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+  const r = new THREE.WebGLRenderer({antialias:true, alpha:false, preserveDrawingBuffer:true});
   r.setPixelRatio(1); r.setSize(240, 140);
+  r.setClearColor(0xd5deee, 1);
   if(THREE.SRGBColorSpace) r.outputColorSpace = THREE.SRGBColorSpace;
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.1));
-  const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(4, 6, 5); scene.add(dl);
-  const cam = new THREE.PerspectiveCamera(28, 240/140, 0.1, 80);
+  scene.background = new THREE.Color(0xd5deee);
+  try{
+    const pm = new THREE.PMREMGenerator(r);
+    scene.environment = pm.fromScene(new THREE.RoomEnvironment(r), 0.04).texture;
+    pm.dispose();
+  }catch(e){}
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9eb0c8, 1.25));
+  const dl = new THREE.DirectionalLight(0xffffff, 2.4); dl.position.set(5, 8, 4); scene.add(dl);
+  const fl = new THREE.DirectionalLight(0xfff4e0, 0.7); fl.position.set(-4, 3, -2); scene.add(fl);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(12, 28), new THREE.MeshStandardMaterial({color:0xc5cedd, roughness:0.92, metalness:0}));
+  ground.rotation.x = -Math.PI/2; ground.position.y = -0.02; scene.add(ground);
+  const cam = new THREE.PerspectiveCamera(28, 240/140, 0.05, 80);
   _vthumbR = {r, scene, cam};
   return _vthumbR;
 }
@@ -841,19 +853,20 @@ function _shotGroupThumb(g){
   const T = _vthumbRenderer();
   const box = new THREE.Box3().setFromObject(g);
   const size = box.getSize(new THREE.Vector3());
+  if(size.x + size.y + size.z < 0.05) return "";
   const center = box.getCenter(new THREE.Vector3());
   g.position.sub(center);
+  const seated = new THREE.Box3().setFromObject(g);
+  g.position.y -= seated.min.y;
   T.scene.add(g);
-  const dist = Math.max(size.x, size.y, size.z) * 1.35 || 4;
-  T.cam.position.set(dist * 0.85, dist * 0.42, dist);
-  T.cam.lookAt(0, size.y * 0.05, 0);
+  const span = Math.max(size.x, size.y * 1.4, size.z, 0.5);
+  const dist = span * 1.65;
+  T.cam.position.set(dist * 0.78, dist * 0.36, dist * 0.92);
+  T.cam.lookAt(0, size.y * 0.32, 0);
   T.r.render(T.scene, T.cam);
-  const gl = T.r.getContext();
-  const pix = new Uint8Array(4);
-  try{ gl.readPixels(120, 70, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pix); }catch(e){}
-  const url = (pix[0] + pix[1] + pix[2] > 12) ? T.r.domElement.toDataURL("image/png") : "";
+  const url = T.r.domElement.toDataURL("image/jpeg", 0.86);
   T.scene.remove(g);
-  return url;
+  return url.length > 80 ? url : "";
 }
 function _showVThumb(el, url){
   if(!el || !url || url.length < 80) return;
@@ -864,45 +877,73 @@ function _showVThumb(el, url){
 }
 function fillGarageThumbs(){
   const els = Array.from(document.querySelectorAll("[data-vthumb]"));
-  const queue = [];
+  const jobs = [];
   els.forEach(el=>{
     const k = el.getAttribute("data-vthumb");
     const paint = vehiclePaintColor(k);
     const key = k + "|" + paint;
     if(_vthumbCache[key]){ _showVThumb(el, _vthumbCache[key]); return; }
-    if(typeof isRaceCarType === "function" && isRaceCarType(k) && !CAR_MODELS[k]){
+    if(CAR_MODELS[k]){ jobs.push({el, k, paint, key, src: CAR_MODELS[k]}); return; }
+    if(typeof isRaceCarType === "function" && isRaceCarType(k)){
       try{
         const url = raceCarThumbURL(k, paint);
         _vthumbCache[key] = url;
         _showVThumb(el, url);
       }catch(e){}
-      return;
     }
-    if(CAR_MODELS[k]) queue.push({el, k, paint, key, src: CAR_MODELS[k]});
   });
-  const first = {car:0, supercar:1, muscle:2, moto:3, crawler:4, lmp1:5, gtr34:6, classic70:7, outlaw69:8};
-  queue.sort((a,b)=>(first[a.k]??50)-(first[b.k]??50));
+  const bySrc = {};
+  jobs.forEach(j=>{ (bySrc[j.src] || (bySrc[j.src] = [])).push(j); });
+  const first = {car:0, supercar:1, muscle:2, moto:3, crawler:4, lmp1:5, gtr34:6, classic70:7, outlaw69:8, dirtbike:9, sportbike:10, chopper:11, atv:12};
+  const srcs = Object.keys(bySrc).sort((a,b)=>{
+    const ra = Math.min.apply(null, bySrc[a].map(j=>first[j.k]??40));
+    const rb = Math.min.apply(null, bySrc[b].map(j=>first[j.k]??40));
+    return ra - rb;
+  });
   const loader = (typeof getGLTFLoader === "function") ? getGLTFLoader() : null;
+  let si = 0;
   const step = ()=>{
-    const job = queue.shift();
-    if(!job || !loader) return;
-    if(_vthumbCache[job.key]){ _showVThumb(job.el, _vthumbCache[job.key]); step(); return; }
-    loader.load(job.src, gltf=>{
-      try{
-        const g = gltf.scene.clone(true);
-        g.traverse(o=>{
-          if(!o.isMesh || !o.material) return;
-          const mats = Array.isArray(o.material) ? o.material : [o.material];
-          mats.forEach(m=>{
-            if(m && m.color && /paint|body|primary/i.test(m.name || o.name || "")) m.color.set(job.paint);
+    if(!loader || si >= srcs.length) return;
+    const src = srcs[si++];
+    loader.load(src, gltf=>{
+      bySrc[src].forEach(job=>{
+        try{
+          const g = gltf.scene.clone(true);
+          const yawFix = (typeof MODEL_YAW_FIX !== "undefined") ? MODEL_YAW_FIX[job.k] : 0;
+          if(yawFix) g.rotation.y = yawFix;
+          else {
+            const rb = new THREE.Box3().setFromObject(g);
+            const rs = rb.getSize(new THREE.Vector3());
+            let rig = false;
+            g.traverse(o=>{ if(o.name==="Wheel_FL" || o.name==="Body_Shell") rig = true; });
+            if(!rig && rs.z > rs.x * 1.2) g.rotation.y = Math.PI / 2;
+          }
+          const paintCol = new THREE.Color(job.paint || "#c5cdd6");
+          g.traverse(o=>{
+            if(!o.isMesh) return;
+            o.castShadow = false; o.receiveShadow = false;
+            if(!o.material) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            const cloned = mats.map(m=>{
+              const nm = m.clone();
+              const nml = ((nm.name || "") + " " + (o.name || "")).toLowerCase();
+              const skip = /glass|window|tire|tyre|rubber|rim|wheel|chrome|carbon|light|lamp|emiss|interior|seat|disc|brake|caliper|grille|grill|leather|lens/.test(nml);
+              const col = nm.color;
+              const lum = col ? (0.299*col.r + 0.587*col.g + 0.114*col.b) : 1;
+              if(!skip && lum > 0.16){ nm.color.copy(paintCol); if(nm.metalness > 0.92) nm.metalness = 0.72; }
+              return nm;
+            });
+            o.material = Array.isArray(o.material) ? cloned : cloned[0];
           });
-        });
-        const url = _shotGroupThumb(g);
-        _vthumbCache[job.key] = url;
-        document.querySelectorAll('[data-vthumb="'+job.k+'"]').forEach(n=>_showVThumb(n, url));
-      }catch(e){}
-      setTimeout(step, 20);
-    }, undefined, ()=>setTimeout(step, 20));
+          const url = _shotGroupThumb(g);
+          if(url){
+            _vthumbCache[job.key] = url;
+            document.querySelectorAll('[data-vthumb="'+job.k+'"]').forEach(n=>_showVThumb(n, url));
+          }
+        }catch(e){}
+      });
+      setTimeout(step, 16);
+      }, undefined, err=>{ console.warn("thumb", src, err && (err.message || err)); setTimeout(step, 16); });
   };
   step();
 }
@@ -4016,7 +4057,7 @@ const DEALERSHIP_CATALOG = [
   {id:"vesuvio19",vKey:"vesuvio19",name:"VESUVIO ROSSA GT '19",  flag:"🇮🇹 IT", pp:700, col:"#d00000", silhouette:"super", cc:"3902 cc", drive:"MR",  hp:"710 bhp / 8000 rpm", tq:"78.5 kgfm / 3250 rpm", dim:"4610 / 1979 / 1206 mm", wt:"1330 kg", asp:"TT V8",  cost:260},
   {id:"subaru98", vKey:"subaru98",    name:"PLEIADES 22B WRC '98",  flag:"🇯🇵 JP", pp:580, col:"#0369a1", silhouette:"coupe", cc:"2212 cc", drive:"AWD", hp:"280 bhp / 6000 rpm", tq:"37.0 kgfm / 3200 rpm", dim:"4365 / 1770 / 1390 mm", wt:"1270 kg", asp:"TC",     cost:150},
   {id:"rx7",      vKey:"rx7",  name:"ROTOR SPIRIT FD '97",    flag:"🇯🇵 JP", pp:570, col:"#eab308", silhouette:"coupe", cc:"1308 cc", drive:"FR",  hp:"276 bhp / 6500 rpm", tq:"32.0 kgfm / 5000 rpm", dim:"4285 / 1760 / 1230 mm", wt:"1280 kg", asp:"TT",     cost:145},
-  {id:"crawler",  vKey:"crawler",  name:"TRX PREDATOR 4x4 '25",  flag:"🇺🇸 US", pp:610, col:"#ea580c", silhouette:"truck", cc:"6166 cc", drive:"4WD", hp:"702 bhp / 6100 rpm", tq:"89.8 kgfm / 4800 rpm", dim:"5916 / 2235 / 2055 mm", wt:"2880 kg", asp:"SC V8",  cost:0},
+  {id:"crawler",  vKey:"crawler",  name:"RIDGECLAW 4x4 '25",  flag:"🇺🇸 US", pp:610, col:"#ea580c", silhouette:"truck", cc:"6166 cc", drive:"4WD", hp:"702 bhp / 6100 rpm", tq:"89.8 kgfm / 4800 rpm", dim:"5916 / 2235 / 2055 mm", wt:"2880 kg", asp:"SC V8",  cost:0},
   {id:"bouncer",  vKey:"bouncer",  name:"VIPER ROCK BOUNCER",    flag:"🇺🇸 US", pp:645, col:"#22c55e", silhouette:"truck", cc:"7000 cc", drive:"4WD", hp:"850 bhp / 6800 rpm", tq:"98.0 kgfm / 4600 rpm", dim:"4420 / 2420 / 1980 mm", wt:"1780 kg", asp:"SC V8",  cost:0},
   {id:"classic70",vKey:"classic70",name:"'78 OUTLAW SQUAREBODY", flag:"🇺🇸 US", pp:565, col:"#d97706", silhouette:"truck", cc:"7440 cc", drive:"4WD", hp:"485 bhp / 5200 rpm", tq:"74.0 kgfm / 3400 rpm", dim:"5380 / 2280 / 2040 mm", wt:"2420 kg", asp:"NA V8",  cost:0},
   {id:"barn72",   vKey:"barn72",   name:"'72 BARN-FIND DUALLY",  flag:"🇺🇸 US", pp:680, col:"#9a3412", silhouette:"truck", cc:"6690 cc", drive:"4WD", hp:"920 bhp / 4200 rpm", tq:"142.0 kgfm / 2600 rpm",dim:"5820 / 2480 / 2120 mm", wt:"3150 kg", asp:"TT Dsl", cost:0},
@@ -6576,6 +6617,49 @@ function buildRivalTruck3D(name, bodyHex, trimHex, isBoss, raceType){
       crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({color:0xffd14d, emissive:0xcc7a00, metalness:0.7, roughness:0.2}));
       crown.position.set(0, 2.05, 0); grp.add(crown);
     }
+    const glbSrc = (typeof CAR_MODELS !== "undefined" && CAR_MODELS[type]) ? CAR_MODELS[type] : "";
+    const mountRivalGlb = function(scene){
+      try{
+        const model = scene.clone(true);
+        model.traverse(function(o){
+          if(!o.isMesh) return;
+          o.castShadow = false; o.receiveShadow = false;
+        });
+        let box = new THREE.Box3().setFromObject(model);
+        let size = box.getSize(new THREE.Vector3());
+        if(!(size.x > 0.01 || size.z > 0.01)) return;
+        if(size.z > size.x * 1.1) model.rotation.y = Math.PI / 2;
+        box = new THREE.Box3().setFromObject(model);
+        size = box.getSize(new THREE.Vector3());
+        const fit = 4.6 / Math.max(size.x, 0.05);
+        model.scale.multiplyScalar(fit);
+        box = new THREE.Box3().setFromObject(model);
+        const mid = box.getCenter(new THREE.Vector3());
+        model.position.x -= mid.x;
+        model.position.z -= mid.z;
+        model.position.y -= box.min.y;
+        grp.children.slice().forEach(function(ch){
+          if(ch === hpBg || ch === hpFg || ch === crown) return;
+          grp.remove(ch);
+        });
+        grp.add(model);
+        grp.userData.glbReady = true;
+        grp.userData.wheels = [];
+      }catch(e){}
+    };
+    if(glbSrc){
+      if(typeof gltfCache !== "undefined" && gltfCache[glbSrc]) mountRivalGlb(gltfCache[glbSrc]);
+      else if(typeof THREE !== "undefined" && THREE.GLTFLoader){
+        if(!buildRivalTruck3D._loader){
+          buildRivalTruck3D._loader = new THREE.GLTFLoader();
+          if(typeof bindGltfDecoders === "function") bindGltfDecoders(buildRivalTruck3D._loader);
+        }
+        buildRivalTruck3D._loader.load(glbSrc, function(gltf){
+          if(typeof gltfCache !== "undefined") gltfCache[glbSrc] = gltf.scene;
+          mountRivalGlb(gltf.scene);
+        }, undefined, function(err){ console.warn("rival glb", type, err && (err.message || err)); });
+      }
+    }
     return {grp, wheels, hpFg, crown, halfL:(spec.len||4.3)*0.5, halfW:(spec.wid||2.0)*0.5, raceType:type};
   } else {
   const bMat = new THREE.MeshStandardMaterial({color:bodyHex, metalness:0.55, roughness:0.20});
@@ -8517,7 +8601,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const rivalSpecs = [
       {name:"Redneck Rammer", col:0xb81414, trim:0xffd14d, isBoss:true,  speed:12.2, startFrac:0.06, race:"m40"},
       {name:"Swamp Reaper",   col:0x1b7a34, trim:0x1b2028, isBoss:false, speed:10.6, startFrac:0.39, race:"gtr34"},
-      {name:"Baja Bandit",    col:0x0f5cad, trim:0xff8c1a, isBoss:false, speed:11.4, startFrac:0.72, race:"supra98"}
+      {name:"Baja Bandit",    col:0x0f5cad, trim:0xff8c1a, isBoss:false, speed:11.4, startFrac:0.72, race:"viper99"}
     ];
     const rLanes = (LAY && LAY.lanes) || [0, -2.6, 2.6];
     rivalSpecs.forEach((rs, ri)=>{
