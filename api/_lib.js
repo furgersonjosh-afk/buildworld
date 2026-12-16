@@ -885,7 +885,7 @@ function transcribeCookieHeader(req, count){ return countCookieHeader(req, "bw_s
 
 
 const ALLOWED_TTS_VOICES = ["alloy","ash","ballad","coral","echo","fable","nova","onyx","sage","shimmer","verse","marin","cedar"];
-const TTS_KID = "Talk to an 11-year-old named Jax. Warm, friendly, clear words, not a teacher, not a news announcer, and not robotic. Relaxed pace, a little smile in your voice. ";
+const TTS_KID = "Talk to an 11-year-old. Warm, friendly, clear words, not a teacher, not a news announcer, and not robotic. Relaxed pace, a little smile in your voice. Use only the child's real name. Never invent a nickname. ";
 const VOICE_PRESETS = [
   { id: "british-gentleman", voice: "fable", group: "british", label: "British Gentleman", blurb: "A polite British guy, like a friendly gentleman.",
     instructions: TTS_KID + "Speak with a clear, natural British English RP accent, like a friendly gentleman. Polite and easygoing, not stuffy." },

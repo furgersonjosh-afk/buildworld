@@ -57,8 +57,9 @@ function extractImageUrl(content){
 }
 
 function sanitizePlayerName(raw){
-  const n = String(raw || "").slice(0, 24).replace(/[^\w \-']/g, "").trim();
-  return n;
+  const n = String(raw || "").trim();
+  if(/^daniel$/i.test(n)) return "Daniel";
+  return "Jax";
 }
 
 function sanitizeVisionMessage(msg){
@@ -99,7 +100,7 @@ function writeSse(res, obj){
 function buildMessages(history, homework, playerName){
   let sys = SYSTEM_PROMPT;
   const who = sanitizePlayerName(playerName);
-  if(who) sys += "\nThe current player goes by " + who + ". Use their name sparingly, like a person would, not in every sentence.";
+  sys += "\nThe player you are talking to is " + who + ". Address them only as " + who + ". Never use any other name or nickname. If an earlier message called them something else, ignore that and use " + who + ".";
   const messages = [{ role: "system", content: sys }];
   if(homework) messages.push({ role: "system", content: HOMEWORK_TUTOR_PROMPT });
   messages.push(...history);

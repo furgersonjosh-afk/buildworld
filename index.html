@@ -3644,7 +3644,7 @@ function garageScreen(){
     const locked=state.level<p.level;
     const cls="tile palitem "+(on?"sel ":"")+(owned?"owned ":"")+(locked?"locked":"");
     const catTag = p.cat ? `<div style="font-size:9px;color:var(--muted);margin-top:1px">${p.cat}</div>` : "";
-    const foot = owned||state.level>=p.level ? (owned?(on?'<div class="price" style="color:var(--good)">BOLTED ON</div>':'<div class="price">tap to bolt</div>'):`<div class="price">🪙${p.cost} + 🧠</div>`) : `<div class="lock">🔒 Lv${p.level}</div>`;
+    const foot = owned||state.level>=p.level ? (owned?(on?'<div class="price" style="color:var(--good)">BOLTED ON</div>':'<div class="price">tap to bolt</div>'):`<div class="price">🪙${p.cost}</div>`) : `<div class="lock">🔒 Lv${p.level}</div>`;
     return `<button class="${cls}" data-part="${pk}"><span class="emoji">${p.emoji}</span>${p.name}${catTag}${foot}</button>`;
   }).join("") || `<div class="sub">No add-ons for this one yet.</div>`;
 
@@ -3659,7 +3659,7 @@ function garageScreen(){
     const cls="tile "+(sel?"sel ":"")+(owned&&!sel?"owned ":"")+(locked?"locked":"");
     const foot = sel?'<div class="price" style="color:var(--good)">INSTALLED</div>'
       : (locked?`<div class="lock">🔒 Lv${en.level}</div>`
-      : (owned?'<div class="price">tap</div>':`<div class="price">🪙${en.cost} + 🧠</div>`));
+      : (owned?'<div class="price">tap</div>':`<div class="price">🪙${en.cost}</div>`));
     return `<button class="${cls}" data-engine="${k}"><span class="emoji">${en.emoji}</span>${en.name}<div class="sub" style="font-size:10px;margin:2px 0 0">⚡${en.power} HP</div>${foot}</button>`;
   }).join("");
 
@@ -3918,7 +3918,7 @@ function wireGarage(){
     addCoins(-sObj.cost);
     completeBarnStep();
   };
-  const bbb=$("#btn_barn_brain");
+  const bbb=$("#btn_barn_free");
   if(bbb) bbb.onclick=()=>{
     const curStep = state.barnStep || 1;
     const sObj = BARN_STEPS[curStep - 1];
@@ -3999,7 +3999,7 @@ function barnFindWorkbenchHtml(){
     </div>
     <div class="row" style="gap:8px">
       <button class="btn gold" id="btn_barn_coins" style="flex:1;padding:9px;font-size:12.5px">🔩 Wrench &amp; Build (🪙${sObj.cost})</button>
-      <button class="btn green" id="btn_barn_brain" style="flex:1;padding:9px;font-size:12.5px">🧠 Build Free via Brain Boost!</button>
+      <button class="btn green" id="btn_barn_free" style="flex:1;padding:9px;font-size:12.5px">Build this step free</button>
     </div>
   </div>`;
 }
@@ -5314,382 +5314,6 @@ function stopBattle(){
   unbindBattleInput(); BATTLE=null;
 }
 
-/* ================= JAX'S 11-YEAR-OLD BRAIN BOOST ACADEMY ==================
-   Typed Spelling Builder (with 🔊 Speech Audio + letter-by-letter coaching),
-   Two-Sentence Memory & Typed Dictation, 5th/6th-Grade English Fix-It,
-   and Off-Road Garage Math! */
-
-const SPELL_BANK = [
-  {w:"suspension",  clue:"The springs and shocks that cushion a 4x4 truck over boulders.", sent:"The rock crawler's suspension flexed over the giant canyon ledge."},
-  {w:"differential",clue:"The axle gear box that locks both wheels together in deep mud.", sent:"Lock the front differential before climbing the slippery sandstone wall."},
-  {w:"traction",    clue:"The grip between your rubber tires and the dirt trail.", sent:"Airing down the tires to twelve PSI gave the truck way more traction."},
-  {w:"acceleration",clue:"How quickly a vehicle gains speed when you hit the throttle.", sent:"Installing the twin-turbo V8 engine doubled our acceleration."},
-  {w:"obstacle",    clue:"Something that blocks your path on a rocky mountain trail.", sent:"The fallen timber log was the toughest obstacle in Chapter Two."},
-  {w:"hydraulics",  clue:"Fluid-powered pistons used for heavy-duty steering and cranes.", sent:"The rock bouncer uses heavy hydraulics to steer its huge tires."},
-  {w:"endurance",   clue:"The ability to keep going through a long, grueling desert race.", sent:"Winning the Baja dune rally takes serious mechanical endurance."},
-  {w:"mechanic",    clue:"An expert who builds, repairs, and tunes engines and machines.", sent:"Every great off-road driver is also a smart garage mechanic."},
-  {w:"equipment",   clue:"The tools, winches, and gear bolted onto an expedition truck.", sent:"We packed our recovery equipment into the aluminum bed toolbox."},
-  {w:"environment", clue:"The natural world of forests, canyons, and rivers around us.", sent:"Tread lightly so we protect the mountain environment."},
-  {w:"definitely",  clue:"Without any doubt; for sure (watch the 'finite' in the middle!).", sent:"We are definitely going to need four-wheel drive in this mud bog."},
-  {w:"separate",    clue:"Detached or apart (remember: there is 'a rat' in sep-a-rate!).", sent:"Each wheel hub is a separate 3D node in our game engine."},
-  {w:"necessary",   clue:"Required or essential (one collar 'c', two sleeves 'ss').", sent:"A snorkel is necessary when driving through deep creek water."},
-  {w:"guarantee",   clue:"A firm promise that something will work as expected.", sent:"Locking both axles will guarantee that we climb out of the trench."},
-  {w:"camouflage",  clue:"A pattern that helps something blend into the forest or desert.", sent:"We painted the armored pickup in desert sand camouflage."}
-];
-
-const MEMORY_BANK = [
-  {
-    s1:"When a four-wheel-drive truck shifts into low range, the transfer case multiplies engine torque so the tires can crawl up steep canyon boulders without stalling.",
-    s2:"Lowering tire pressure to twelve pounds per square inch widens the rubber footprint and dramatically increases grip on slick sandstone.",
-    prompt:"Complete the two memorized facts by typing the two missing words:",
-    blankText:"The transfer case multiplies engine [1] on steep boulders, and lowering tire pressure to [2] PSI widens the rubber footprint.",
-    a1:"torque", a2:"twelve", a2_alt:"12"
-  },
-  {
-    s1:"A turbocharger uses hot exhaust gases to spin a turbine that forces extra compressed air into the engine's cylinders.",
-    s2:"With more oxygen inside each cylinder, the fuel burns with greater power and boosts the truck's horsepower up steep sand dunes.",
-    prompt:"Type the two key words from the sentences you just memorized:",
-    blankText:"A turbocharger uses hot [1] gases to spin a turbine, forcing extra oxygen into the cylinders to boost [2].",
-    a1:"exhaust", a2:"horsepower"
-  },
-  {
-    s1:"Coilover shocks combine a helical steel spring wrapped around a hydraulic shock absorber that controls how fast the suspension bounces.",
-    s2:"If your damping is set too low, the truck will bounce like a pogo stick after landing off a wooden stunt ramp.",
-    prompt:"Type the two missing words from the suspension sentences:",
-    blankText:"Coilovers wrap a steel [1] around a shock absorber, and low [2] makes the truck bounce after a jump.",
-    a1:"spring", a2:"damping"
-  },
-  {
-    s1:"An electric recovery winch spools heavy braided steel cable onto a drum mounted inside the front bull bar.",
-    s2:"When a mud truck sinks axle-deep in a swamp, hooking the winch cable to a sturdy pine tree pulls the chassis free.",
-    prompt:"Type the two missing words from the winch sentences:",
-    blankText:"A recovery winch spools braided steel [1] onto a drum, and hooking it to a sturdy [2] pulls the chassis free.",
-    a1:"cable", a2:"tree", a2_alt:"pine"
-  }
-];
-
-const ENGLISH_BANK = [
-  {
-    wrong:"Press the break pedal before you hit the canyon wall!",
-    question:"Spot the misspelled homophone in the sentence above! Which word fixes 'break' when talking about stopping a truck?",
-    answer:"brake",
-    hint:"'Break' means to smash into pieces. The part that stops a truck's wheels is spelled B-R-A-K-E."
-  },
-  {
-    wrong:"The mud boggers parked there trucks by the red barn.",
-    question:"Fix the highlighted homophone error: 'parked there trucks' — type the correct word that means 'belonging to them':",
-    answer:"their",
-    hint:"'There' is a place; 'They're' means they are; 'Their' (T-H-E-I-R) means belonging to them!"
-  },
-  {
-    wrong:"Make sure your lug nuts aren't to loose before the race.",
-    question:"In 'aren't to loose', 'to' is spelled wrong for meaning 'excessively / overly'. Type the correct spelling:",
-    answer:"too",
-    hint:"Use T-O-O (with two O's) when it means 'also' or 'excessively/very'!"
-  },
-  {
-    wrong:"The rock bouncer lost traction on it's rear axle.",
-    question:"Fix 'it's rear axle' — type the possessive form of 'it' (without an apostrophe):",
-    answer:"its",
-    hint:"'It's' with an apostrophe always means 'It is'. Possessive 'its' has NO apostrophe!"
-  },
-  {
-    wrong:"Your going to love driving the Viper Rock Bouncer in Chapter Three!",
-    question:"Fix the first word ('Your going') — type the contraction for 'You are':",
-    answer:"you're",
-    alt:"youre",
-    hint:"'Your' means belonging to you. 'You're' (You + are) is the contraction!"
-  },
-  {
-    wrong:"Heavy mud has a big affect on how fast your tires spin.",
-    question:"Noun vs. Verb: 'has a big affect' should use the NOUN meaning 'result'. Type the correct word starting with E:",
-    answer:"effect",
-    hint:"Almost always: Affect is the Action (verb), and Effect (E-F-F-E-C-T) is the End result (noun)!"
-  }
-];
-
-function genMathProblem(){
-  const roll = Math.floor(Math.random()*5);
-  if(roll===0){
-    const price = [120, 160, 200, 240, 320, 400][Math.floor(Math.random()*6)];
-    const pct   = [25, 50, 20, 10][Math.floor(Math.random()*4)];
-    const disc  = Math.round(price * (pct/100));
-    const finalP= price - disc;
-    return {
-      q: `A heavy-duty off-road part costs ${price} coins, and the Build Shop is running a ${pct}% OFF sale. What is the sale price after subtracting the ${pct}% discount?`,
-      ans: String(finalP),
-      hint: `${pct}% of ${price} is ${disc} coins. Now subtract: ${price} - ${disc} = ${finalP}!`
-    };
-  } else if(roll===1){
-    const mph = [35, 42, 45, 55, 60][Math.floor(Math.random()*5)];
-    const hrs = [3, 4, 5, 6][Math.floor(Math.random()*4)];
-    const dist = mph * hrs;
-    return {
-      q: `Your Baja Trophy Truck averages ${mph} miles per hour across the desert dunes for ${hrs} hours straight. How many total miles did you drive?`,
-      ans: String(dist),
-      hint: `Multiply speed × time: ${mph} × ${hrs} = ${dist} miles!`
-    };
-  } else if(roll===2){
-    const a = 12 + Math.floor(Math.random()*14);
-    const b = 4 + Math.floor(Math.random()*6);
-    const c = 15 + Math.floor(Math.random()*25);
-    const res = a * b + c;
-    return {
-      q: `Order of Operations (PEMDAS): Each trail gate awards ${a} coins. You clear ${b} gates and find a bonus crate worth ${c} coins. Solve: (${a} × ${b}) + ${c} = ?`,
-      ans: String(res),
-      hint: `First multiply ${a} × ${b} = ${a*b}, then add ${c} to get ${res}!`
-    };
-  } else if(roll===3){
-    const psiStart = 34;
-    const drop = [16, 18, 20, 22][Math.floor(Math.random()*4)];
-    const perTire = psiStart - drop;
-    const totalPsi = perTire * 4;
-    return {
-      q: `Each of your 4 tires starts at ${psiStart} PSI. You air down each tire by ${drop} PSI for rock crawling. What is the new PSI of ONE tire multiplied by all 4 tires?`,
-      ans: String(totalPsi),
-      hint: `One tire is ${psiStart} - ${drop} = ${perTire} PSI. Multiply by 4 tires: ${perTire} × 4 = ${totalPsi}!`
-    };
-  } else {
-    const boxes = [6, 7, 8, 9][Math.floor(Math.random()*4)];
-    const bolts = [14, 15, 16, 18][Math.floor(Math.random()*4)];
-    const tot = boxes * bolts;
-    return {
-      q: `Beadlock rims use ${bolts} titanium bolts per wheel. If you build ${boxes} off-road wheels in the shop, how many bolts do you need in total?`,
-      ans: String(tot),
-      hint: `Multiply ${boxes} × ${bolts}: (${boxes} × 10 = ${boxes*10}) + (${boxes} × ${bolts-10} = ${boxes*(bolts-10)}) = ${tot}!`
-    };
-  }
-}
-
-let BRAIN = null;
-window.getBrainTargetWord = () => BRAIN && BRAIN.spellItem ? BRAIN.spellItem.w : "";
-
-function speakText(txt){
-  try{
-    if("speechSynthesis" in window){
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(txt);
-      u.rate = 0.92; u.pitch = 1.0;
-      window.speechSynthesis.speak(u);
-    }
-  }catch(e){}
-}
-
-function diffMaskHtml(typed, target){
-  const t = (typed||"").trim().toLowerCase();
-  const w = target.toLowerCase();
-  let out = "";
-  for(let i=0;i<w.length;i++){
-    const ch = w[i];
-    if(i < t.length && t[i]===ch){
-      out += `<span style="color:#5bff9b;font-weight:900;border-bottom:2px solid #5bff9b;padding:0 2px">${ch.toUpperCase()}</span>`;
-    } else if(i===0 || i===w.length-1){
-      out += `<span style="color:#ffd14d;font-weight:900;border-bottom:2px dashed #ffd14d;padding:0 2px">${ch.toUpperCase()}</span>`;
-    } else {
-      out += `<span style="color:#ff8a8a;border-bottom:2px dashed #ff6b6b;padding:0 3px">_</span>`;
-    }
-  }
-  return `<div style="font-family:monospace;font-size:18px;letter-spacing:3px;margin:6px 0">${out}</div>`;
-}
-
-function openBrainBoostGate(actionLabel, onSuccess, forceMode){
-  const modes = ["spell","memory","english","math"];
-  const pickMode = forceMode || modes[(state.brainSolved||0) % modes.length];
-  BRAIN = {
-    actionLabel: actionLabel || "Garage Upgrade",
-    onSuccess: onSuccess,
-    mode: pickMode,
-    memStep: 1,
-    spellItem: SPELL_BANK[Math.floor(Math.random()*SPELL_BANK.length)],
-    memItem:   MEMORY_BANK[Math.floor(Math.random()*MEMORY_BANK.length)],
-    engItem:   ENGLISH_BANK[Math.floor(Math.random()*ENGLISH_BANK.length)],
-    mathItem:  genMathProblem(),
-    feedback:  ""
-  };
-  renderBrainModal();
-}
-
-function renderBrainModal(){
-  if(!BRAIN) return;
-  const m = BRAIN.mode;
-  const tabBtn = (k, label, emoji)=>`<button class="btn sm ${m===k?'green':'gray'}" onclick="switchBrainMode('${k}')" style="flex:1;padding:7px 8px;font-size:11.5px">${emoji} ${label}</button>`;
-
-  let bodyHtml = "";
-  if(m==="spell"){
-    const it = BRAIN.spellItem;
-    // Mask the target word in the context sentence so Jax hears it & spells it!
-    const maskedSent = it.sent.replace(new RegExp(it.w, "ig"), "_______");
-    bodyHtml = `
-      <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <b style="color:#5bff9b;font-size:13px">✍️ Type &amp; Spell the Off-Road Word (${it.w.length} letters)</b>
-          <button class="btn sm gold" onclick="speakBrainWord()" style="padding:5px 10px;font-size:12px">🔊 Hear Word</button>
-        </div>
-        <div style="font-size:13px;color:var(--ink);margin-bottom:6px"><b>Meaning:</b> ${it.clue}</div>
-        <div style="font-size:12.5px;color:var(--muted);font-style:italic">"${maskedSent}"</div>
-        <div style="margin-top:8px;font-size:12px;color:#ffd14d">First letter: <b>${it.w[0].toUpperCase()}...${it.w[it.w.length-1].toUpperCase()}</b> (${it.w.length} letters)</div>
-      </div>
-      <input id="brain_input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type the spelling here…"
-        style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--accent);background:#0c1330;color:#fff;font-size:17px;font-weight:900;text-align:center;letter-spacing:1.5px"/>
-    `;
-  } else if(m==="memory"){
-    const it = BRAIN.memItem;
-    if(BRAIN.memStep===1){
-      bodyHtml = `
-        <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <b style="color:#5b8cff;font-size:13px">🧠 Step 1: Read &amp; Memorize These 2 Sentences!</b>
-            <button class="btn sm gold" onclick="speakText(BRAIN.memItem.s1+' '+BRAIN.memItem.s2)" style="padding:5px 10px;font-size:12px">🔊 Read Aloud</button>
-          </div>
-          <p style="color:#fff;font-size:13.5px;line-height:1.45;margin:6px 0">1️⃣ ${it.s1}</p>
-          <p style="color:#ffd14d;font-size:13.5px;line-height:1.45;margin:6px 0">2️⃣ ${it.s2}</p>
-        </div>
-        <button class="btn green" onclick="BRAIN.memStep=2;BRAIN.feedback='';renderBrainModal()">✅ I've Got It Memorized — Quiz Me!</button>
-      `;
-    } else {
-      bodyHtml = `
-        <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <b style="color:#5b8cff;font-size:13px">🧠 Step 2: Type the 2 Missing Words!</b>
-            <button class="btn sm gray" onclick="BRAIN.memStep=1;renderBrainModal()" style="padding:4px 8px;font-size:11px">👀 Peek Again</button>
-          </div>
-          <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">${it.prompt}</div>
-          <div style="font-size:13.5px;color:#fff;line-height:1.45">${it.blankText.replace("[1]","<b style='color:#5bff9b'>[Word 1]</b>").replace("[2]","<b style='color:#ffd14d'>[Word 2]</b>")}</div>
-        </div>
-        <div class="row" style="gap:8px">
-          <input id="mem_in1" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type Word [1]…"
-            style="flex:1;padding:11px;border-radius:12px;border:2px solid #5bff9b;background:#0c1330;color:#fff;font-size:15px;font-weight:800;text-align:center"/>
-          <input id="mem_in2" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type Word [2]…"
-            style="flex:1;padding:11px;border-radius:12px;border:2px solid #ffd14d;background:#0c1330;color:#fff;font-size:15px;font-weight:800;text-align:center"/>
-        </div>
-      `;
-    }
-  } else if(m==="english"){
-    const it = BRAIN.engItem;
-    bodyHtml = `
-      <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-        <b style="color:#ff9f43;font-size:13px;display:block;margin-bottom:5px">📘 5th/6th-Grade English &amp; Spelling Fix-It</b>
-        <div style="background:#0c1330;padding:8px 10px;border-radius:8px;color:#ff8a8a;font-weight:800;font-size:13.5px;margin-bottom:6px">❌ "${it.wrong}"</div>
-        <div style="font-size:13px;color:#fff">${it.question}</div>
-      </div>
-      <input id="brain_input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type the corrected word…"
-        style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--accent);background:#0c1330;color:#fff;font-size:17px;font-weight:900;text-align:center"/>
-    `;
-  } else {
-    const it = BRAIN.mathItem;
-    bodyHtml = `
-      <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-        <b style="color:#ffd14d;font-size:13px;display:block;margin-bottom:5px">⚡ Off-Road Garage Math Challenge</b>
-        <div style="font-size:13.5px;color:#fff;line-height:1.45">${it.q}</div>
-      </div>
-      <input id="brain_input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type your numeric answer…"
-        style="width:100%;padding:12px;border-radius:12px;border:2px solid #ffd14d;background:#0c1330;color:#fff;font-size:18px;font-weight:900;text-align:center"/>
-    `;
-  }
-
-  const submitBtn = (m==="memory" && BRAIN.memStep===1) ? "" :
-    `<button class="btn green" id="brain_submit" onclick="checkBrainAnswer()" style="margin-top:10px">🚀 Check Answer &amp; Claim +🪙45 Bonus!</button>`;
-
-  showModal(`
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <span class="chip" style="background:#1f9e69;color:#fff;font-size:11.5px">🧠 Brain Boost · Streak 🔥${state.brainStreak||0}</span>
-      <span style="font-size:11.5px;color:var(--coin);font-weight:800">🎯 ${BRAIN.actionLabel}</span>
-    </div>
-    <div class="row" style="gap:5px;margin-top:10px">
-      ${tabBtn("spell","Spelling","✍️")}
-      ${tabBtn("memory","2-Sentences","🧠")}
-      ${tabBtn("english","English","📘")}
-      ${tabBtn("math","Math","⚡")}
-    </div>
-    ${bodyHtml}
-    <div id="brain_fb" style="margin-top:8px;font-size:12.5px;color:#ffd14d;min-height:18px">${BRAIN.feedback||""}</div>
-    ${submitBtn}
-    <button class="btn gray sm" style="margin-top:8px" onclick="closeModal()">Back to Garage</button>
-  `);
-
-  setTimeout(()=>{
-    const inp = $("#brain_input") || $("#mem_in1");
-    if(inp){
-      inp.focus();
-      inp.onkeydown = e=>{ if(e.key==="Enter") checkBrainAnswer(); };
-    }
-    const inp2 = $("#mem_in2");
-    if(inp2) inp2.onkeydown = e=>{ if(e.key==="Enter") checkBrainAnswer(); };
-    if(m==="spell") speakBrainWord();
-  }, 60);
-}
-
-window.switchBrainMode = function(k){
-  if(!BRAIN) return;
-  BRAIN.mode = k; BRAIN.memStep = 1; BRAIN.feedback = "";
-  renderBrainModal();
-};
-window.speakBrainWord = function(){
-  if(!BRAIN || !BRAIN.spellItem) return;
-  speakText(BRAIN.spellItem.w + ". " + BRAIN.spellItem.sent);
-};
-window.speakText = speakText;
-
-window.checkBrainAnswer = function(){
-  if(!BRAIN) return;
-  const m = BRAIN.mode;
-  let ok = false, coachHtml = "";
-
-  if(m==="spell"){
-    const val = ($("#brain_input")?.value||"").trim().toLowerCase();
-    const target = BRAIN.spellItem.w.toLowerCase();
-    if(val === target){ ok = true; }
-    else {
-      coachHtml = `<div>Almost! Check the green letters you nailed and fill in the rest:</div>` +
-                  diffMaskHtml(val, target) +
-                  `<div style="color:#bfe6ff;font-size:12px">Tip: Tap <b>🔊 Hear Word</b> or spell: <b>${target.toUpperCase()}</b></div>`;
-    }
-  } else if(m==="memory"){
-    const v1 = ($("#mem_in1")?.value||"").trim().toLowerCase();
-    const v2 = ($("#mem_in2")?.value||"").trim().toLowerCase();
-    const it = BRAIN.memItem;
-    const ok1 = (v1 === it.a1.toLowerCase());
-    const ok2 = (v2 === it.a2.toLowerCase() || (it.a2_alt && v2 === it.a2_alt.toLowerCase()));
-    if(ok1 && ok2){ ok = true; }
-    else {
-      coachHtml = `<div>Close! Word [1]: ${ok1?"✅":diffMaskHtml(v1, it.a1)} Word [2]: ${ok2?"✅":diffMaskHtml(v2, it.a2)}</div>
-                   <div style="color:#bfe6ff;font-size:12px">Hint: Word 1 is <b>${it.a1.toUpperCase()}</b> and Word 2 is <b>${it.a2.toUpperCase()}</b>!</div>`;
-    }
-  } else if(m==="english"){
-    const val = ($("#brain_input")?.value||"").trim().toLowerCase();
-    const it = BRAIN.engItem;
-    if(val === it.answer.toLowerCase() || (it.alt && val === it.alt.toLowerCase())){ ok = true; }
-    else {
-      coachHtml = `<div>${it.hint}</div>` + diffMaskHtml(val, it.answer);
-    }
-  } else {
-    const val = ($("#brain_input")?.value||"").trim().replace(/[^0-9.-]/g,"");
-    if(val === BRAIN.mathItem.ans){ ok = true; }
-    else {
-      coachHtml = `<div>💡 Coach Hint: ${BRAIN.mathItem.hint}</div>`;
-    }
-  }
-
-  if(ok){
-    state.brainStreak = (state.brainStreak||0) + 1;
-    state.brainSolved = (state.brainSolved||0) + 1;
-    const bonusCoins = 40 + Math.min(25, state.brainStreak * 5);
-    const bonusXp    = 25;
-    addCoins(bonusCoins); addXP(bonusXp);
-    confettiBurst(); SFX.level();
-    const cb = BRAIN.onSuccess;
-    closeModal();
-    if(typeof cb === "function") cb();
-    toast(`🧠 NAILED IT! +🪙${bonusCoins} · +⭐${bonusXp} XP (Streak 🔥${state.brainStreak})`);
-    save(); render();
-  } else {
-    SFX.tap();
-    BRAIN.feedback = coachHtml;
-    const fb = $("#brain_fb");
-    if(fb) fb.innerHTML = coachHtml;
-  }
-};
-
 /* ================= 3D OFF-ROAD OUTLAWS CHAPTERS (NO-BARRIERS OPEN GREENLAND + FULL TRACK + OLD-SCHOOL TOWN) =================
    - Zero Perimeter Barriers (Open Greenland Default)
    - Exact Barycentric Terrain Height (Zero Grass Sinking, Zero Hovering Markers)
@@ -6762,11 +6386,45 @@ function buildTowableTrailer3D(kind){
       arm.position.set(-2.05, 0.92, z*1.12); grp.add(arm);
     });
   } else {
-    const rustMat = new THREE.MeshStandardMaterial({color:0x6e2b12, roughness:0.92, metalness:0.28});
-    const wBody = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.62, 1.75), rustMat);
-    wBody.position.set(-2.9, 1.05, 0); wBody.castShadow = true; grp.add(wBody);
-    const wCab = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.54, 1.55), rustMat);
-    wCab.position.set(-2.6, 1.58, 0); grp.add(wCab);
+    const wreck = new THREE.Group();
+    wreck.position.set(-2.9, 0.66, 0);
+    grp.add(wreck);
+    const src = "assets/models/jax_classic_70s_03.glb";
+    const placeWreck = function(scene){
+      const m = scene.clone(true);
+      m.traverse(function(o){
+        if(!o.isMesh || !o.material) return;
+        o.castShadow = true;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        const cloned = mats.map(function(mat){
+          const nm = mat.clone();
+          if(nm.color) nm.color.lerp(new THREE.Color(0x6e2b12), 0.62);
+          nm.roughness = Math.min(1, (nm.roughness || 0.4) + 0.4);
+          nm.metalness = Math.min(0.35, nm.metalness || 0.2);
+          return nm;
+        });
+        o.material = Array.isArray(o.material) ? cloned : cloned[0];
+      });
+      let box = new THREE.Box3().setFromObject(m);
+      let size = box.getSize(new THREE.Vector3());
+      if(size.z > size.x * 1.1) m.rotation.y = Math.PI / 2;
+      box = new THREE.Box3().setFromObject(m);
+      size = box.getSize(new THREE.Vector3());
+      m.scale.multiplyScalar(3.2 / Math.max(size.x, 0.05));
+      box = new THREE.Box3().setFromObject(m);
+      const mid = box.getCenter(new THREE.Vector3());
+      m.position.x -= mid.x;
+      m.position.z -= mid.z;
+      m.position.y -= box.min.y;
+      wreck.add(m);
+    };
+    if(typeof gltfCache !== "undefined" && gltfCache[src]) placeWreck(gltfCache[src]);
+    else if(typeof getGLTFLoader === "function"){
+      getGLTFLoader().load(src, function(gltf){
+        if(typeof gltfCache !== "undefined") gltfCache[src] = gltf.scene;
+        placeWreck(gltf.scene);
+      });
+    }
   }
 
   const wheels = [];
@@ -7082,17 +6740,17 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       ensureTruckMudSystem(carHolder, rType);
       updateTruckVisualMud(carHolder, rc.mudLevel || 0);
     };
-    if(isRaceCarType(rType)){
-      buildRaceCar3D(carHolder, rType, rc);
-      finishMount();
-    } else if(CAR_MODELS[rType] && window.THREE && THREE.GLTFLoader){
+    if(CAR_MODELS[rType] && window.THREE && THREE.GLTFLoader){
       if(gltfCache[CAR_MODELS[rType]]){
         placeModel(carHolder, rType, rc, gltfCache[CAR_MODELS[rType]]);
         finishMount();
       } else {
         loadCarModel(carHolder, rType, rc, CAR_MODELS[rType]);
-        setTimeout(finishMount, 180);
+        setTimeout(finishMount, 400);
       }
+    } else if(isRaceCarType(rType)){
+      buildRaceCar3D(carHolder, rType, rc);
+      finishMount();
     } else {
       buildProceduralCar(carHolder, rType, rc);
       finishMount();
@@ -7105,7 +6763,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     renderer, scene, camera, envGroup, parkGroup, carHolder, arrowGrp, winchLine, vType, vCfg,
     chIdx: initialIdx || 0,
     x: 0, z: 0, y: 0.2, vy: 0, mudSink: 0, airborne: false, jumpStartPos: null, bestAirFt: 0,
-    heading: 0, speed: 0, steer: 0, wheelSpin: 0, camMode: 0, camZoom: 1.0, shakeTime: 0,
+    heading: 0, velHeading: 0, drifting: false, speed: 0, steer: 0, wheelSpin: 0, camMode: 0, camZoom: 1.0, shakeTime: 0,
     pitch: 0, roll: 0, coins: 0, wrecksCount: 0, trackIdx: 1, lapsDone: 0,
     fourWD: true, lowGear: false, diffLock: false, winchActive: false, xrayOn: false, jbeamOn: false, slowMo: false, engineRunning: true,
     anchorPos: new THREE.Vector3(12.5, 1.4, 8.8),
@@ -7187,18 +6845,40 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
 
   const addCrushCarRow = (x, z, rotY)=>{
     const mode = CHAPTERS_3D[CH3D.chIdx].mode;
-    const cols = [0x9e1b1b, 0x164e8f, 0xb87714, 0x1e5c26];
+    const srcs = [
+      "assets/models/tevy/hatchback-lod0.glb",
+      "assets/models/tevy/muscle-car-lod0.glb",
+      "assets/models/tevy/supercar-lod0.glb"
+    ];
     for(let i=-1;i<=1;i++){
-      const cMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.75, 0.85, 3.4),
-        new THREE.MeshStandardMaterial({color:cols[(i+1)%cols.length], roughness:0.42, metalness:0.55})
-      );
+      const cMesh = new THREE.Group();
       const cx = x + i*2.05*Math.cos(rotY), cz = z - i*2.05*Math.sin(rotY);
       const cy = getExactTerrainHeight(mode, cx, cz);
-      cMesh.position.set(cx, cy + 0.40, cz);
+      cMesh.position.set(cx, cy, cz);
       cMesh.rotation.y = rotY;
-      cMesh.castShadow = true; cMesh.receiveShadow = true;
       parkGroup.add(cMesh);
+      const src = srcs[i+1];
+      const placeCrush = function(scene){
+        const m = scene.clone(true);
+        m.traverse(function(o){ if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+        let box = new THREE.Box3().setFromObject(m);
+        let size = box.getSize(new THREE.Vector3());
+        if(size.z > size.x * 1.1) m.rotation.y = Math.PI / 2;
+        box = new THREE.Box3().setFromObject(m);
+        size = box.getSize(new THREE.Vector3());
+        m.scale.multiplyScalar(3.2 / Math.max(size.x, 0.05));
+        box = new THREE.Box3().setFromObject(m);
+        const mid = box.getCenter(new THREE.Vector3());
+        m.position.x -= mid.x; m.position.z -= mid.z; m.position.y -= box.min.y;
+        cMesh.add(m);
+      };
+      if(typeof gltfCache !== "undefined" && gltfCache[src]) placeCrush(gltfCache[src]);
+      else if(typeof getGLTFLoader === "function"){
+        getGLTFLoader().load(src, function(gltf){
+          if(typeof gltfCache !== "undefined") gltfCache[src] = gltf.scene;
+          placeCrush(gltf.scene);
+        });
+      }
       cMesh.updateMatrixWorld(true);
       CH3D.rideableMeshes.push(cMesh);
       const cObj = {
@@ -8677,7 +8357,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const mode = CHAPTERS_3D[CH3D.chIdx].mode;
     CH3D.obstacleColliders = CH3D.obstacleColliders.filter(o=>!o.raceGate);
     const RP = _TRACK_LUT, rpN = RP.length, p0 = RP[0], h0 = Math.atan2(-p0.tz, p0.tx);
-    CH3D.x = p0.x + p0.nx*2.0; CH3D.z = p0.z + p0.nz*2.0; CH3D.heading = h0; CH3D.speed = 0;
+    CH3D.x = p0.x + p0.nx*2.0; CH3D.z = p0.z + p0.nz*2.0; CH3D.heading = h0; CH3D.velHeading = h0; CH3D.speed = 0;
     CH3D.y = getExactTerrainHeight(mode, CH3D.x, CH3D.z);
     boss.wrecked = false; boss.hp = 100; boss.heading = h0; boss.vel = 0; boss.baseSpeed = 12.6; boss.speed = 0;
     boss.x = p0.x - p0.nx*2.2 + p0.tx*2.2; boss.z = p0.z - p0.nz*2.2 + p0.tz*2.2; boss.pIdx = 0; boss.lane = -2.2;
@@ -8782,7 +8462,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     CH3D.chIdx = idx;
     setActiveChapterLayout(ch.mode);
     CH3D.x = 0; CH3D.z = 0; CH3D.y = getExactTerrainHeight(ch.mode, 0, 0);
-    CH3D.vy = 0; CH3D.mudSink = 0; CH3D.airborne = false; CH3D.heading = 0; CH3D.speed = 0; CH3D.winchActive = false;
+    CH3D.vy = 0; CH3D.mudSink = 0; CH3D.airborne = false; CH3D.heading = 0; CH3D.velHeading = 0; CH3D.speed = 0; CH3D.winchActive = false;
     CH3D.trackIdx = 1;
     winchLine.visible = false;
     stage.style.background = `linear-gradient(180deg, ${ch.skyTop} 0%, ${ch.skyBot} 100%)`;
@@ -9515,7 +9195,9 @@ function step3DChapterFrame(now){
   const maxSpd = (16.5 + st.speed * 0.075) * lowMultSpd * nitroMult * mudDrag * towSpdMult * (laws.speedMult||1.0) * bikeSpdBoost;
   const accel  = (18.5 + st.power * 0.095) * lowMultAcc * fourMult * diffMult * nitroMult * towAccMult * (laws.speedMult||1.0) * (isMotoType(CH3D.vType) ? 1.18 : 1);
 
+  const handbrake = !!(inp.rev && CH3D.speed > 4 && (inp.left || inp.right) && !inp.gas && !CH3D.cruiseGas);
   if(inp.gas || CH3D.cruiseGas || inp.nitro) CH3D.speed += accel * dt;
+  else if(handbrake) CH3D.speed -= accel * 0.28 * dt;
   else if(inp.rev) CH3D.speed -= accel * 0.88 * dt;
   else CH3D.speed *= (1 - (inMud ? 3.5 : 1.8) * dt);
 
@@ -9526,6 +9208,7 @@ function step3DChapterFrame(now){
       CH3D.x += (ax / adist) * 8.5 * dt;
       CH3D.z += (az / adist) * 8.5 * dt;
       CH3D.heading = Math.atan2(-az, ax);
+      CH3D.velHeading = CH3D.heading;
     } else {
       CH3D.winchActive = false;
       CH3D.winchLine.visible = false;
@@ -9550,13 +9233,53 @@ function step3DChapterFrame(now){
 
   const rideNow = carSpec3D(CH3D.vType);
   const isBikeNow = !!(rideNow && rideNow.moto);
-  const steerLimit = isBikeNow ? 0.78 : (CH3D.diffLock ? 0.44 : 0.58);
+  const steerLimit = isBikeNow ? 0.95 : 0.86;
   const targetSteer = (inp.left ? steerLimit : 0) + (inp.right ? -steerLimit : 0);
-  CH3D.steer += (targetSteer - CH3D.steer) * Math.min(1, dt * (isBikeNow ? 14 : 10));
+  CH3D.steer += (targetSteer - CH3D.steer) * Math.min(1, dt * (isBikeNow ? 20 : 16));
+  if(CH3D.velHeading == null || !Number.isFinite(CH3D.velHeading)) CH3D.velHeading = CH3D.heading;
 
-  if(Math.abs(CH3D.speed) > 0.15){
-    const turnRate = isBikeNow ? 3.15 : 2.2;
-    CH3D.heading += CH3D.steer * (CH3D.speed / Math.max(isBikeNow ? 5.5 : 8, maxSpd)) * turnRate * dt;
+  const absSpd = Math.abs(CH3D.speed);
+  const steerAmt = Math.min(1, Math.abs(CH3D.steer) / 0.55);
+  let grip = isBikeNow ? 0.9 : (CH3D.diffLock ? 0.86 : 0.7);
+  if(CH3D.speed > 6.5 && steerAmt > 0.62){
+    const over = Math.min(1, (CH3D.speed - 6.5) / 9);
+    grip -= (isBikeNow ? 0.18 : 0.36) * steerAmt * over;
+  }
+  if(handbrake && CH3D.speed > 4) grip -= 0.4;
+  if(inMud) grip = Math.min(grip, 0.4);
+  grip = Math.max(isBikeNow ? 0.55 : 0.24, Math.min(0.98, grip));
+
+  if(absSpd > 0.2){
+    const speedTurn = 0.62 + 0.38 * Math.min(1, absSpd / 6);
+    const turnRate = isBikeNow ? 3.7 : 3.15;
+    const dir = CH3D.speed < 0 ? -1 : 1;
+    CH3D.heading += CH3D.steer * speedTurn * turnRate * dir * dt;
+  }
+  let slip = CH3D.heading - CH3D.velHeading;
+  while(slip > Math.PI) slip -= Math.PI * 2;
+  while(slip < -Math.PI) slip += Math.PI * 2;
+  if(absSpd < 1.2){
+    CH3D.velHeading = CH3D.heading;
+    slip = 0;
+  } else {
+    const catchup = (0.8 + grip * 8.2) * dt;
+    CH3D.velHeading += slip * Math.min(1, catchup);
+    const maxSlip = (handbrake ? 1.05 : 0.42) + (1 - grip) * 0.55;
+    slip = CH3D.heading - CH3D.velHeading;
+    while(slip > Math.PI) slip -= Math.PI * 2;
+    while(slip < -Math.PI) slip += Math.PI * 2;
+    if(Math.abs(slip) > maxSlip){
+      slip = Math.sign(slip) * maxSlip;
+      CH3D.velHeading = CH3D.heading - slip;
+    }
+  }
+  CH3D.drifting = CH3D.speed > 6 && Math.abs(slip) > 0.32;
+  if(CH3D.drifting && (!CH3D._driftToast || performance.now() - CH3D._driftToast > 2400)){
+    CH3D._driftToast = performance.now();
+    showMsg(handbrake ? "💨 HANDBRAKE DRIFT!" : "💨 DRIFT!", 700);
+  }
+  if(CH3D.drifting && !inMud && !CH3D.airborne && Math.random() < 0.85){
+    spawnTrailDustPlume(CH3D.x, CH3D.y, CH3D.z, CH3D.heading, CH3D.speed, CH3D.steer);
   }
 
   const prevY = CH3D.y;
@@ -9567,8 +9290,9 @@ function step3DChapterFrame(now){
   const subDt = dt / numSubSteps;
 
   for(let sub=0; sub<numSubSteps; sub++){
-    nextX += Math.cos(CH3D.heading) * CH3D.speed * subDt;
-    nextZ -= Math.sin(CH3D.heading) * CH3D.speed * subDt;
+    const moveH = Number.isFinite(CH3D.velHeading) ? CH3D.velHeading : CH3D.heading;
+    nextX += Math.cos(moveH) * CH3D.speed * subDt;
+    nextZ -= Math.sin(moveH) * CH3D.speed * subDt;
 
     // 1. SOFT TREE LEAVES + HARD TREE TRUNK COLLISIONS!
     if(CH3D.trees){
@@ -9783,8 +9507,9 @@ function step3DChapterFrame(now){
   const rawPitch = Math.atan2(((hFL+hFR)*0.5) - ((hRL+hRR)*0.5), wheelbase);
   const rawRoll  = Math.atan2(((hFL+hRL)*0.5) - ((hFR+hRR)*0.5), Math.max(0.2, halfT * 2));
   const bikeLean = (rideSpec && rideSpec.moto) ? CH3D.steer * Math.min(1, Math.abs(CH3D.speed) / 10) * 0.48 : 0;
+  const driftLean = CH3D.drifting ? Math.max(-0.16, Math.min(0.16, -CH3D.steer * 0.18)) : 0;
   const targetPitch = CH3D.onRampThisFrame ? Math.max(-0.35, Math.min(0.35, rawPitch)) : Math.max(-0.06, Math.min(0.06, rawPitch * 0.25));
-  const targetRoll  = ((CH3D.onRampThisFrame ? Math.max(-0.22, Math.min(0.22, rawRoll))  : Math.max(-0.05, Math.min(0.05, rawRoll  * 0.25))) + bikeLean);
+  const targetRoll  = ((CH3D.onRampThisFrame ? Math.max(-0.22, Math.min(0.22, rawRoll))  : Math.max(-0.05, Math.min(0.05, rawRoll  * 0.25))) + bikeLean + driftLean);
 
   if(!CH3D.airborne){
     if(CH3D.wasOnRamp && !CH3D.onRampThisFrame && Math.abs(CH3D.speed) > 9 && (prevY - groundH) > 0.45){
@@ -10893,37 +10618,63 @@ function stopAIPlayback(){
   }
   if(window.speechSynthesis) try{ speechSynthesis.cancel(); }catch(e){}
 }
+function routeAIOutput(mode){
+  const session = navigator.audioSession;
+  if(!session) return;
+  try{ session.type = mode === "listen" ? "play-and-record" : "playback"; }catch(e){}
+}
+async function releaseAIVoiceRoute(){
+  if(_aiMedia){
+    try{ _aiMedia.getTracks().forEach(t=>{ try{ t.stop(); }catch(err){} }); }catch(e){}
+    _aiMedia = null;
+  }
+  if(_aiAudioCtx && _aiAudioCtx.state === "running"){
+    try{ await _aiAudioCtx.suspend(); }catch(e){}
+  }
+  routeAIOutput("speaker");
+}
+function aiSpeakerEl(){
+  let el = document.getElementById("ai-speaker");
+  if(!el){
+    el = document.createElement("audio");
+    el.id = "ai-speaker";
+    el.setAttribute("playsinline", "true");
+    el.setAttribute("webkit-playsinline", "true");
+    el.preload = "auto";
+    document.body.appendChild(el);
+  }
+  el.muted = false;
+  el.volume = 1;
+  return el;
+}
 function fallbackSpeak(text, after){
+  routeAIOutput("speaker");
   if(!window.speechSynthesis){ if(after) after(); return; }
   try{ speechSynthesis.cancel(); }catch(e){}
   const u = new SpeechSynthesisUtterance(String(text).slice(0, 400));
-  u.rate = 1.02; u.pitch = 1.05;
+  u.rate = 1.02; u.pitch = 1.05; u.volume = 1;
   u.onend = ()=>{ if(after) after(); };
   u.onerror = ()=>{ if(after) after(); };
   try{ speechSynthesis.speak(u); }catch(e){ if(after) after(); }
 }
 async function playAIMp3(buf){
-  const ctx = await unlockAIAudio();
-  if(ctx){
-    const audioBuf = await ctx.decodeAudioData(buf.slice(0));
-    await new Promise((resolve, reject)=>{
-      stopAIPlayback();
-      const src = ctx.createBufferSource();
-      src.buffer = audioBuf;
-      src.connect(ctx.destination);
-      src.onended = ()=>{ _aiSrc = null; resolve(); };
-      _aiSrc = src;
-      try{ src.start(0); }catch(e){ reject(e); }
-    });
-    return;
-  }
+  await releaseAIVoiceRoute();
   const blob = new Blob([buf], { type: "audio/mpeg" });
   const url = URL.createObjectURL(blob);
-  stopAIPlayback();
-  _aiAudioEl = new Audio(url);
-  _aiAudioEl.dataset.url = url;
-  await _aiAudioEl.play();
-  await new Promise(res=>{ _aiAudioEl.onended = res; _aiAudioEl.onerror = res; });
+  const audio = aiSpeakerEl();
+  try{ audio.pause(); }catch(e){}
+  if(audio.dataset.url){ try{ URL.revokeObjectURL(audio.dataset.url); }catch(e){} }
+  audio.dataset.url = url;
+  audio.src = url;
+  audio.muted = false;
+  audio.volume = 1;
+  _aiAudioEl = audio;
+  await audio.play();
+  await new Promise(res=>{
+    const done = ()=>{ audio.onended = null; audio.onerror = null; res(); };
+    audio.onended = done;
+    audio.onerror = done;
+  });
 }
 async function speakAIReply(text){
   if(!aiSpeakEnabled() || !text) return;
@@ -10937,7 +10688,7 @@ async function speakAIReply(text){
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: clipped, preset: getAIVoicePreset() })
+      body: JSON.stringify({ text: clipped, preset: getAIVoicePreset(), playerName: (currentAIPlayer() && currentAIPlayer().name) || "Jax" })
     });
     if(r.status === 429){ fallbackSpeak(clipped, after); return; }
     if(!r.ok) throw new Error("tts");
@@ -11689,6 +11440,7 @@ function toggleAIMic(){
 }
 async function startAIListen(fromTalk){
   if(_aiBusy) return;
+  routeAIOutput("listen");
   const btn = $("#aichatmic");
   const mime = recorderMime();
   if(mime && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
@@ -11748,6 +11500,7 @@ async function finishAIRecording(fromTalk){
   _aiChunks = [];
   const rec = _aiRecorder; _aiRecorder = null;
   if(_aiMedia){ try{ _aiMedia.getTracks().forEach(t=>t.stop()); }catch(e){} _aiMedia = null; }
+  routeAIOutput("speaker");
   if(!chunks.length){ if(fromTalk && _aiTalkMode && !_aiBusy) setTimeout(()=>startAIListen(true), 400); return; }
   const mime = (rec && rec.mimeType) || chunks[0].type || "audio/webm";
   const blob = new Blob(chunks, { type: mime });
@@ -11776,7 +11529,8 @@ async function finishAIRecording(fromTalk){
       setTimeout(()=>startAIListen(true), 500);
     }
   }catch(e){
-    startWebSpeechFallback(fromTalk);
+    addAIBubble("sys", "I couldn't hear that. Tap Voice to try again. You can still type.");
+    if(fromTalk && _aiTalkMode && !_aiBusy) setTimeout(()=>startAIListen(true), 600);
   }
 }
 function startWebSpeechFallback(fromTalk){
