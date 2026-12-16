@@ -2866,7 +2866,7 @@ const CAR_MODELS = {
   classic70: "assets/models/jax_classic_70s_03.glb",
   outlaw69:  "assets/models/jax_muscle_outlaw_04.glb",
   barn72:    "assets/models/jax_classic_70s_03.glb",
-  lmp1:      "assets/models/jax_lmp_hypercar_05.glb",
+  lmp1:      TEVY_MODEL("formula-car"),
   m40:       TEVY_MODEL("supercar"),
   gtr34:     TEVY_MODEL("rally-car"),
   supra98:   TEVY_MODEL("rally-car"),
@@ -3154,7 +3154,91 @@ function applyRiggedPose(rig, steerRad, wheelSpin, fTrav, rTrav, rollRad, lift){
   });
 }
 
+function buildFarmTractor(){
+  const g = new THREE.Group();
+  const green = new THREE.MeshStandardMaterial({color:0x1f7a32, metalness:0.35, roughness:0.42});
+  const yellow = new THREE.MeshStandardMaterial({color:0xf5c518, metalness:0.55, roughness:0.32});
+  const dark = new THREE.MeshStandardMaterial({color:0x1c1c1c, roughness:0.9});
+  const glass = new THREE.MeshStandardMaterial({color:0x9ec9e8, metalness:0.1, roughness:0.08, transparent:true, opacity:0.55});
+  const wheel = (r, width, x, z)=>{
+    const wg = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, width, 22), dark);
+    tire.rotation.x = Math.PI/2;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r*0.42, r*0.42, width+0.04, 12), yellow);
+    rim.rotation.x = Math.PI/2;
+    wg.add(tire); wg.add(rim);
+    wg.position.set(x, r, z);
+    return wg;
+  };
+  g.add(wheel(0.78, 0.42, -0.85, 0.95));
+  g.add(wheel(0.78, 0.42, -0.85, -0.95));
+  g.add(wheel(0.36, 0.2, 1.45, 0.72));
+  g.add(wheel(0.36, 0.2, 1.45, -0.72));
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.42, 1.15), green);
+  chassis.position.set(0.15, 0.95, 0); g.add(chassis);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 0.85), green);
+  hood.position.set(0.85, 1.15, 0); g.add(hood);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.55, 1.15), yellow);
+  nose.position.set(1.5, 0.7, 0); g.add(nose);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 1.05), green);
+  cab.position.set(-0.15, 1.55, 0); g.add(cab);
+  const win = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.9), glass);
+  win.position.set(0.34, 1.65, 0); g.add(win);
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.85, 10), dark);
+  stack.position.set(0.55, 1.85, 0.28); g.add(stack);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.7), dark);
+  seat.position.set(-0.15, 2.12, 0); g.add(seat);
+  return g;
+}
+function dressMonsterTruck(m){
+  const lift = 0.55 / (m.scale.y || 1);
+  const flare = 0.22 / (m.scale.z || 1);
+  m.traverse(o=>{
+    if(!o.parent || !/^wheel_/i.test(o.name) || /^wheel_/i.test(o.parent.name)) return;
+    const rear = /RL|RR/i.test(o.name);
+    o.scale.multiplyScalar(rear ? 1.95 : 1.72);
+    o.position.z += Math.sign(o.position.z || 1) * flare;
+  });
+  m.children.forEach(o=>{
+    if(/^wheel_/i.test(o.name)) return;
+    o.position.y += lift;
+  });
+}
+function dressFireTruck(m){
+  const red = new THREE.Color("#c1121f");
+  m.traverse(o=>{
+    if(!o.isMesh || !o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach(mat=>{
+      const n = ((mat.name||"") + " " + (o.name||"")).toLowerCase();
+      if(/glass|tyre|tire|rim|chrome|bolt|beacon|lamp|mirror|screen/.test(n)) return;
+      if(mat.color) mat.color.copy(red);
+      if(mat.map) mat.map = null;
+    });
+  });
+  m.updateMatrixWorld(true);
+  const world = new THREE.Box3().setFromObject(m);
+  const min = m.worldToLocal(world.min.clone());
+  const max = m.worldToLocal(world.max.clone());
+  const len = max.x - min.x;
+  const white = new THREE.MeshStandardMaterial({color:0xf8fafc, metalness:0.4, roughness:0.35});
+  const lights = new THREE.MeshStandardMaterial({color:0xfff1f2, emissive:0xff2200, emissiveIntensity:1.6});
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.42), lights);
+  bar.position.set(min.x + len*0.22, max.y + 0.16, 0);
+  m.add(bar);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(len*0.55, 0.16, 0.04), white);
+  stripe.position.set(min.x + len*0.62, (min.y+max.y)*0.55, max.z + 0.02);
+  m.add(stripe);
+  const ladder = new THREE.Mesh(new THREE.BoxGeometry(len*0.38, 0.1, 0.7), white);
+  ladder.position.set(min.x + len*0.62, max.y + 0.08, 0);
+  m.add(ladder);
+}
 function placeModel(g,type,c,scene){
+  if(type==="tractor"){
+    g.add(buildFarmTractor());
+    g.userData.modelKind = "built";
+    return;
+  }
   const s=carSpec3D(type);
   const m=scene.clone(true);
   // v20: the game drives along local +X. Third-party GLBs authored nose-along-Z
@@ -3215,6 +3299,8 @@ function placeModel(g,type,c,scene){
   box=new THREE.Box3().setFromObject(m);
   const ctr=box.getCenter(new THREE.Vector3());
   m.position.x-=ctr.x; m.position.z-=ctr.z; m.position.y-=box.min.y;
+  if(type==="monster") dressMonsterTruck(m);
+  if(type==="fire") dressFireTruck(m);
 
   if(isRiggedCrawler){
     attachRiggedAddons(nodes["Body_Shell"], c);
@@ -6496,7 +6582,7 @@ function toggleBuildWorldFullscreen(){
 }
 
 const CAM_PRESETS = {
-  chase:  {dist:8, height:3.2, orbit:0, look:1.2, name:"Chase"},
+  chase:  {dist:9.2, height:3.8, orbit:0.72, look:0.5, name:"Chase"},
   close:  {dist:4.6, height:2.0, orbit:0, look:0.6, name:"Close"},
   far:    {dist:16, height:6.4, orbit:0, look:1.4, name:"Far"},
   high:   {dist:10, height:14, orbit:0.15, look:0, name:"High"},
@@ -6505,11 +6591,20 @@ const CAM_PRESETS = {
   side:   {dist:8, height:2.4, orbit:1.57, look:0, name:"Side"}
 };
 function loadCamSettings(){
+  const fresh = ()=>{ const p = CAM_PRESETS.chase; return {preset:"chase", dist:p.dist, height:p.height, orbit:p.orbit, look:p.look}; };
   try{
     const s = JSON.parse(localStorage.getItem("bw_cam_v1") || "null");
-    if(s && CAM_PRESETS[s.preset]) return s;
+    if(!s || !Number.isFinite(+s.dist) || !Number.isFinite(+s.height)) return fresh();
+    if(s.preset==="chase" && s.orbit===0 && s.dist===8 && s.height===3.2) return fresh();
+    return {
+      preset: CAM_PRESETS[s.preset] ? s.preset : "custom",
+      dist: Math.max(0.3, Math.min(28, +s.dist)),
+      height: Math.max(0.4, Math.min(22, +s.height)),
+      orbit: Number.isFinite(+s.orbit) ? +s.orbit : 0,
+      look: Number.isFinite(+s.look) ? +s.look : 0.5
+    };
   }catch(e){}
-  return {preset:"chase", dist:8, height:3.2, orbit:0, look:1.2};
+  return fresh();
 }
 function saveCamSettings(cam){
   try{ localStorage.setItem("bw_cam_v1", JSON.stringify(cam)); }catch(e){}
@@ -6770,35 +6865,43 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
 
   const mountActiveRig = (rType)=>{
     if(!isKnownVehicle(rType)) rType = ownedVehicleKeys()[0] || "crawler";
-    while(carHolder.children.length) carHolder.remove(carHolder.children[0]);
-    carHolder.userData.modelKind = "";
-    carHolder.userData.jbeamGrp = null;
-    carHolder.userData.xrayGrp = null;
-    carHolder.userData.mudClumpGroup = null;
-    carHolder.userData.mudPaintMats = null;
     const rc = Object.assign({}, cfg(rType));
     if(CH3D){ CH3D.vType = rType; CH3D.vCfg = rc; }
+    const clearRig = ()=>{
+      while(carHolder.children.length) carHolder.remove(carHolder.children[0]);
+      carHolder.userData.modelKind = "";
+      carHolder.userData.jbeamGrp = null;
+      carHolder.userData.xrayGrp = null;
+      carHolder.userData.mudClumpGroup = null;
+      carHolder.userData.mudPaintMats = null;
+    };
     const finishMount = ()=>{
       buildXRayAndJBeamOverlays(carHolder, rType);
       applyXRayAndJBeamState();
       ensureTruckMudSystem(carHolder, rType);
       updateTruckVisualMud(carHolder, rc.mudLevel || 0);
     };
-    if(CAR_MODELS[rType] && window.THREE && THREE.GLTFLoader){
-      if(gltfCache[CAR_MODELS[rType]]){
-        placeModel(carHolder, rType, rc, gltfCache[CAR_MODELS[rType]]);
-        finishMount();
-      } else {
-        loadCarModel(carHolder, rType, rc, CAR_MODELS[rType]);
-        setTimeout(finishMount, 400);
-      }
-    } else if(isRaceCarType(rType)){
-      buildRaceCar3D(carHolder, rType, rc);
+    const showNow = ()=>{
+      clearRig();
+      if(CAR_MODELS[rType] && gltfCache[CAR_MODELS[rType]]) placeModel(carHolder, rType, rc, gltfCache[CAR_MODELS[rType]]);
+      else if(isRaceCarType(rType)){ buildRaceCar3D(carHolder, rType, rc); carHolder.userData.modelKind = "procedural"; }
+      else { buildProceduralCar(carHolder, rType, rc); carHolder.userData.modelKind = "procedural"; }
+      carHolder.userData.shownType = rType;
       finishMount();
-    } else {
-      buildProceduralCar(carHolder, rType, rc);
-      finishMount();
+    };
+    const url = CAR_MODELS[rType];
+    if(url && window.THREE && THREE.GLTFLoader && !gltfCache[url]){
+      getGLTFLoader().load(url, function(gltf){
+        gltfCache[url] = gltf.scene;
+        if(CH3D && CH3D.vType !== rType) return;
+        showNow();
+      }, undefined, function(){
+        if(CH3D && CH3D.vType !== rType) return;
+        showNow();
+      });
+      return;
     }
+    showNow();
   };
   try{
     if(getGLTFLoader._ktx2){ getGLTFLoader._ktx2.detectSupport(renderer); getGLTFLoader._ktxReady = true; }
