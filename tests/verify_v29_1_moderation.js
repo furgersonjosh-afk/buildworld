@@ -16,15 +16,29 @@ function scores(partial){
 }
 
 // Model picker
-assert.strictEqual(pickPreferredTextModel(["gpt-5-mini", "gpt-5", "gpt-4o-mini"]), "gpt-5-mini");
-assert.strictEqual(pickPreferredTextModel(["gpt-5", "gpt-4.1", "gpt-4o-mini"]), "gpt-5");
-assert.strictEqual(pickPreferredTextModel(["gpt-5-mini-2025-08-07", "gpt-4o-mini"]), "gpt-5-mini-2025-08-07");
-assert.strictEqual(pickPreferredTextModel(["gpt-5-nano", "gpt-4.1", "gpt-4o-mini"]), "gpt-4.1");
-assert.strictEqual(pickPreferredTextModel(["gpt-5-mini", "gpt-4o-mini"], "gpt-4o-mini"), "gpt-4o-mini"); // env honored if available
-assert.strictEqual(pickPreferredTextModel(["gpt-5-mini", "gpt-4o-mini"], "gpt-6.1-terra"), "gpt-5-mini"); // env ignored if missing
+assert.strictEqual(pickPreferredTextModel(["gpt-6.1-terra", "gpt-4o-mini"]), "gpt-6.1-terra");
+assert.strictEqual(pickPreferredTextModel(["gpt-5-search-api", "gpt-4.1", "gpt-4o-mini"]), "gpt-4.1");
+assert.strictEqual(pickPreferredTextModel(["gpt-6.1-terra-2026-06-01", "gpt-4o-mini"]), "gpt-6.1-terra-2026-06-01");
+assert.strictEqual(pickPreferredTextModel(["gpt-5-mini", "gpt-4o-mini"]), "gpt-4o-mini");
+assert.strictEqual(pickPreferredTextModel(["gpt-6.1-terra", "gpt-6-luna"], "gpt-6-luna"), "gpt-6-luna");
+assert.strictEqual(pickPreferredTextModel(["gpt-5-search-api", "gpt-5-mini"]), TEXT_MODEL_FALLBACK);
 assert.strictEqual(pickPreferredTextModel(["gpt-4o-mini"]), "gpt-4o-mini");
 assert.strictEqual(pickPreferredTextModel([]), TEXT_MODEL_FALLBACK);
-assert.ok(PREFERRED_TEXT_MODELS[0] === "gpt-5-mini");
+assert.ok(PREFERRED_TEXT_MODELS[0] === "gpt-6.1-terra");
+process.env.OPENAI_API_KEY = "sk-test-not-a-real-key";
+process.env.AI_GATEWAY_API_KEY = "gw-test-not-a-real-key";
+delete process.env.OPENAI_IMAGE_MODEL;
+delete process.env.IMAGE_MODEL;
+delete process.env.IMAGE_MODEL_FALLBACK;
+const lib = require("../api/_lib");
+const chain = lib.imageProviderChain();
+const edits = lib.editProviderChain();
+assert.ok(/grok-imagine/.test(chain[0].model));
+assert.strictEqual(chain[1].model, "gpt-image-2");
+assert.ok(/grok-imagine/.test(edits[0].model));
+assert.strictEqual(edits[1].model, "gpt-image-2");
+delete process.env.OPENAI_API_KEY;
+delete process.env.AI_GATEWAY_API_KEY;
 
 // Night-race-like: official flagged true, modest violence, no graphic/sexual
 const race = decisionFromModeration({

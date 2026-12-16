@@ -34,8 +34,21 @@ const TTS_INSTRUCTIONS = "Speak to a 10–13-year-old in a natural, clear voice.
 // Prefer a snappy, cheap chat model the key can actually serve.
 // Never default to a name that is not on the live /v1/models list — a failed
 // first attempt (e.g. gpt-6.1-terra) adds seconds of latency on every message.
-const PREFERRED_TEXT_MODELS = ["gpt-5-mini", "gpt-5", "gpt-4.1", "gpt-4o-mini"];
+// gpt-5-mini and gpt-5 shut down 2026-12-11. Prefer models that are still
+// on the key and not a search/realtime/audio side model. gpt-4.1 and
+// gpt-4o-mini still answer until 2027-01-14 if the newer ids are missing.
+const PREFERRED_TEXT_MODELS = ["gpt-6.1-terra", "gpt-6-luna", "gpt-4.1", "gpt-4o-mini"];
 const TEXT_MODEL_FALLBACK = "gpt-4o-mini";
+const OPENAI_IMAGE_PRIMARY = "gpt-image-2.6-sunburst";
+const OPENAI_IMAGE_BACKUP = "gpt-image-2.6-flare";
+// Shut down or already dated for shutdown. Never send these even if an env var still names them.
+const RETIRED_IMAGE_RE = /^(dall-e-[23]|chatgpt-image-latest|gpt-image-1(?:[.-]|$)|gpt-image-1-mini|gpt-image-1\.5|gpt-image-2(?:$|-))/;
+
+function supportedImageModel(name, fallback){
+  const n = String(name || "").trim();
+  if(!n || RETIRED_IMAGE_RE.test(n)) return fallback || OPENAI_IMAGE_PRIMARY;
+  return n;
+}
 
 function openaiTextCredentials(){
   if(!process.env.OPENAI_API_KEY) return null;
@@ -82,12 +95,13 @@ function openaiImageCredentials(){
     kind: "openai",
     key: process.env.OPENAI_API_KEY,
     base: "https://api.openai.com/v1",
-    imageModel: process.env.OPENAI_IMAGE_MODEL || "gpt-image-1-mini",
+    imageModel: supportedImageModel(process.env.OPENAI_IMAGE_MODEL, OPENAI_IMAGE_PRIMARY),
     imageQuality: process.env.OPENAI_IMAGE_QUALITY || "high"
   };
 }
 
-// Pictures: OpenAI gpt-image-1-mini high first (photoreal, typically under 30s), then AI Gateway quality models as backup.
+// gpt-image-2.6 is 403 on this key. gpt-image-2 stays up until 2027-02-10 but
+// times out here, so the model that actually returns a photo goes first.
 function imageCredentials(){
   return openaiImageCredentials() || gatewayCredentials();
 }
@@ -95,12 +109,12 @@ function imageProviderChain(){
   const list = [];
   const o = openaiImageCredentials();
   const g = gatewayCredentials();
-  if(o) list.push({ creds: o, model: o.imageModel, quality: o.imageQuality || "medium" });
   if(g){
-    list.push({ creds: g, model: g.imageModel });
-    if(g.imageFallback && g.imageFallback !== g.imageModel){
-      list.push({ creds: g, model: g.imageFallback });
-    }
+    const grok = (g.imageFallback && /grok/i.test(g.imageFallback)) ? g.imageFallback : "spacexai/grok-imagine-image";
+    list.push({ creds: g, model: grok, timeout: 25000 });
+  }
+  if(o){
+    list.push({ creds: o, model: "gpt-image-2", quality: "high", timeout: 18000 });
   }
   return list;
 }
@@ -119,16 +133,22 @@ function expandProvider(creds, extraFallbacks){
   return out;
 }
 
+function isChatCompletionId(id){
+  const m = String(id || "");
+  if(!m) return false;
+  // Search, speech, image, and embed ids are not chat models. gpt-5-search-api
+  // used to match the old "gpt-5" prefix and turned every message into a tool call.
+  if(/(search|realtime|transcribe|whisper|embed|moderation|dall-e|image|diarize|codex|audio|tts)/i.test(m)) return false;
+  return true;
+}
 function idMatchesPreferred(preferred, id){
   const p = String(preferred || "");
   const m = String(id || "");
-  if(!p || !m) return false;
+  if(!p || !m || !isChatCompletionId(m)) return false;
   if(m === p) return true;
+  // Dated snapshots only: gpt-4.1-2025-04-14. Not gpt-5-search-api or gpt-4.1-mini.
   if(!m.startsWith(p + "-")) return false;
-  // "gpt-5" must not steal "gpt-5-mini" / "gpt-5-nano"; same for gpt-4.1-mini.
-  if(p === "gpt-5" && /^gpt-5-(mini|nano|chat)/.test(m)) return false;
-  if(p === "gpt-4.1" && /^gpt-4\.1-(mini|nano)/.test(m)) return false;
-  return true;
+  return /^\d{4}-\d{2}-\d{2}$/.test(m.slice(p.length + 1));
 }
 
 function pickPreferredTextModel(availableIds, envChoice){
@@ -768,17 +788,12 @@ function editProviderChain(){
   const list = [];
   const o = openaiImageCredentials();
   const g = gatewayCredentials();
-  if(o){
-    list.push({ creds: o, model: o.imageModel, quality: o.imageQuality || "high" });
-    if(o.imageModel !== "gpt-image-2"){
-      list.push({ creds: o, model: "gpt-image-2", quality: "medium" });
-    }
-  }
   if(g){
-    list.push({ creds: g, model: g.imageModel });
-    if(g.imageFallback && g.imageFallback !== g.imageModel){
-      list.push({ creds: g, model: g.imageFallback });
-    }
+    const grok = (g.imageFallback && /grok/i.test(g.imageFallback)) ? g.imageFallback : "spacexai/grok-imagine-image";
+    list.push({ creds: g, model: grok, timeout: 30000 });
+  }
+  if(o){
+    list.push({ creds: o, model: "gpt-image-2", quality: "high", timeout: 20000 });
   }
   return list;
 }
@@ -792,7 +807,9 @@ function editInputFidelity(model){
 
 async function editImage({ key, base, kind, model, prompt, quality, imageDataUrl, timeout }){
   const tmo = timeout || (kind === "openai" ? 55000 : 35000);
-  const canChatEdit = usesChatImage(model) || (kind === "gateway" && !/^gpt-image/.test(String(model || "")));
+  // Grok Imagine edits through the images API. Chat-completions image calls
+  // come back 400 for that model. Gemini-style models still use chat.
+  const canChatEdit = usesChatImage(model);
   if(canChatEdit){
     const data = await postJson(base + "/chat/completions", key, {
       model,
@@ -868,7 +885,7 @@ function transcribeCookieHeader(req, count){ return countCookieHeader(req, "bw_s
 
 
 const ALLOWED_TTS_VOICES = ["alloy","ash","ballad","coral","echo","fable","nova","onyx","sage","shimmer","verse","marin","cedar"];
-const TTS_KID = "Talk to an 11-year-old named Jax. Warm, friendly, clear words, not a teacher, not a news announcer, and not robotic. Relaxed pace, a little smile in your voice. ";
+const TTS_KID = "Talk to an 11-year-old. Warm, friendly, clear words, not a teacher, not a news announcer, and not robotic. Relaxed pace, a little smile in your voice. Use only the child's real name. Never invent a nickname. ";
 const VOICE_PRESETS = [
   { id: "british-gentleman", voice: "fable", group: "british", label: "British Gentleman", blurb: "A polite British guy, like a friendly gentleman.",
     instructions: TTS_KID + "Speak with a clear, natural British English RP accent, like a friendly gentleman. Polite and easygoing, not stuffy." },

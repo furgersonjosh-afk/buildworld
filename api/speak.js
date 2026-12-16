@@ -52,6 +52,8 @@ module.exports = async function handler(req, res){
   }
 
   const preset = getVoicePreset(body.preset || body.voice || DEFAULT_VOICE_PRESET);
+  const kid = /^daniel$/i.test(String(body.playerName || "").trim()) ? "Daniel" : "Jax";
+  const instructions = preset.instructions + " The child's name is " + kid + ". If you say a name, say " + kid + " and no other name.";
 
   try{
     const r = await fetch("https://api.openai.com/v1/audio/speech", {
@@ -64,7 +66,7 @@ module.exports = async function handler(req, res){
         model: TTS_MODEL,
         voice: preset.voice,
         input: text,
-        instructions: preset.instructions,
+        instructions: instructions,
         response_format: "mp3"
       })
     });

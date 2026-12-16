@@ -87,8 +87,10 @@
   .vcard{position:relative; display:flex; flex-direction:column; background:#12182c; border:1px solid #2c3a68; border-radius:14px; overflow:hidden; padding:0; text-align:left; color:inherit; min-height:0}
   .vcard.sel{border-color:#f0c14a; box-shadow:0 0 0 2px rgba(240,193,74,.35)}
   .vcard.locked{opacity:.9}
-  .vcard-art{height:78px; background:#0a0d16; position:relative; overflow:hidden}
-  .vcard-art img{width:100%; height:100%; object-fit:cover; display:block}
+  .vcard-art{height:78px; background:#12182e; position:relative; overflow:hidden}
+  .vcard-art svg{position:relative; z-index:0}
+  .vcard-art img.vthumb{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:transparent; z-index:1}
+  .vcard-art img.vthumb[hidden]{display:none !important}
   .vcard-art svg{width:100%; height:100%; display:block; padding:8px 6px 2px; box-sizing:border-box}
   .vcard.locked .vcard-art img{filter:brightness(0) saturate(0); opacity:.55}
   .vcard-art .sil{position:absolute; inset:0; background:linear-gradient(180deg,#1a2033,#0b0e16)}
@@ -142,6 +144,13 @@
   /* ---------- Bottom nav ---------- */
   #nav{position:fixed; left:0; right:0; bottom:0; display:flex; background:linear-gradient(0deg,#10193c,#16204a);
     border-top:2px solid var(--line); padding:8px 6px calc(8px + env(safe-area-inset-bottom)); z-index:6}
+  #nav_ai{color:#d8ffe8; background:#145c3c}
+  .chat-launch{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
+    margin:0 0 10px; padding:12px 14px; border-radius:16px; border:2px solid #7dffa8;
+    background:linear-gradient(180deg,#1f9e69,#0f6b45); color:#fff; font-weight:900; text-align:left;
+    box-shadow:0 8px 20px rgba(20,122,80,.35)}
+  .chat-launch b{font-size:18px; letter-spacing:.2px}
+  .chat-launch span{font-size:12px; font-weight:800; opacity:.95; text-align:right; max-width:62%}
   .navb{flex:1; background:none; display:flex; flex-direction:column; align-items:center; gap:2px;
     color:var(--muted); font-weight:800; font-size:11px; padding:6px 0; border-radius:12px}
   .navb .ne{font-size:22px; display:grid; place-items:center}
@@ -193,6 +202,8 @@
   #aichatform button[hidden], #aichatstop[hidden]{display:none !important}
   #aichatmic.on{background:#c23b3b; color:#fff}
   #aichatsend{background:var(--good) !important; color:#06210f !important; width:auto !important; padding:0 14px; font-size:14px !important; font-weight:800; letter-spacing:.3px}
+  #aichatvoicechat{width:auto !important; min-width:64px; padding:0 12px; font-size:13px !important; font-weight:900; background:#1a3a2c; color:#d6ffe8}
+  #aichatvoicechat.on{background:#1f9e69 !important; color:#06210f !important}
   #aichatstop{background:#c23b3b !important; color:#fff !important; width:auto !important; padding:0 14px; font-size:14px !important; font-weight:800}
   #aichatform button:disabled{opacity:.45}
   #aichatform .aichat-attach, #aichatcam.aichat-attach{width:40px; height:40px; background:transparent; color:#9fb0e6; border:0}
@@ -348,15 +359,22 @@
 
   /* ---------- Sideways / Landscape Phone Full-Screen Layout ---------- */
   @media (orientation: landscape) and (max-height: 560px){
-    #top{padding:4px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left)); gap:6px}
-    #logo{font-size:15px}
+    #top{padding:4px max(10px,env(safe-area-inset-right)) 4px max(10px,env(safe-area-inset-left)); gap:6px; flex-wrap:wrap}
+    #logo{font-size:14px}
     #logo small{display:none}
     .stat{padding:4px 8px; font-size:12px}
-    #screen{padding:8px max(12px,env(safe-area-inset-right)) 58px max(12px,env(safe-area-inset-left))}
-    #stage{height:calc(100dvh - 108px); min-height:190px; max-height:310px}
-    #nav{padding:3px 8px calc(3px + env(safe-area-inset-bottom))}
-    .navb{flex-direction:row; justify-content:center; gap:5px; padding:4px 6px; font-size:11px}
-    .navb .ne{font-size:16px}
+    #lvlwrap{min-width:72px}
+    #screen{padding:6px max(10px,env(safe-area-inset-right)) 52px max(10px,env(safe-area-inset-left))}
+    #stage{height:min(48dvh, 260px); min-height:168px; max-height:280px}
+    .chat-launch{padding:8px 12px; margin-bottom:6px}
+    .chat-launch b{font-size:16px}
+    .chat-launch span{font-size:11px}
+    #nav{padding:2px 6px calc(2px + env(safe-area-inset-bottom))}
+    .navb{flex-direction:row; justify-content:center; gap:4px; padding:3px 4px; font-size:10px}
+    .navb .ne{font-size:15px}
+    .card{padding:8px; margin-bottom:8px}
+    h2.title{font-size:16px; margin:2px 0 6px}
+    #aichat{height:100dvh; max-height:100dvh}
     /* 3D Driving HUD in Sideways Landscape */
     #outlaws_hud{
       padding:3px max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left)) !important;
@@ -407,7 +425,7 @@
 <div id="top">
   <div id="logo">BUILD WORLD<small id="worldname">My World</small></div>
   <div class="spacer"></div>
-  <button class="stat" id="brainbtn" title="Brain Boost (earn coins and XP)" style="cursor:pointer;background:linear-gradient(180deg,#1f9e69,#147a50);color:#fff;border-color:#3dce8a;font-weight:900">Boost</button>
+  <button class="stat" id="btn_restart" title="Restart the app and load the newest version" style="cursor:pointer">Restart</button>
   <button class="stat" id="music" title="Music on/off" style="cursor:pointer">Music</button>
   <button class="stat" id="mute" title="Sound on/off" style="cursor:pointer">Sound</button>
   <button class="stat" id="btn_top_fs" title="Full Screen" style="cursor:pointer" onclick="if(typeof toggleBuildWorldFullscreen==='function')toggleBuildWorldFullscreen()">Full</button>
@@ -450,6 +468,7 @@
     </button>
     <textarea id="aichatinput" rows="1" placeholder="Message..." maxlength="4000" enterkeyhint="send"
       autocomplete="on" autocorrect="on" autocapitalize="sentences" spellcheck="true" lang="en" inputmode="text"></textarea>
+    <button type="button" id="aichatvoicechat" aria-pressed="false" aria-label="Voice chat">Voice</button>
     <button type="submit" id="aichatsend" aria-label="Send">Send</button>
     <button type="button" id="aichatstop" hidden aria-label="Stop">Stop</button>
     <input type="file" id="aichatphoto" accept="image/*" capture="environment">
@@ -463,7 +482,7 @@
     <label class="aiswitch"><input type="checkbox" id="aichattalk"> Talk mode</label>
     <button type="button" id="aichatvoice" class="btn sm gray" style="width:auto">Choose voice</button>
     <button type="button" id="aichatmic" class="btn sm gray" style="width:auto;margin-top:8px">Voice input</button>
-    <p class="sub" style="margin-top:12px">Voice stays off until you turn it on. Chat history and pictures are saved on this device, separately for each player.</p>
+    <p class="sub" style="margin-top:12px">Tap Voice next to Send to talk. The AI listens, answers out loud, then listens again. Chat history and pictures stay on this device, separately for Jax and Daniel.</p>
   </div>
   <div id="aichathistorypanel" hidden>
     <div class="aisheet-head">
@@ -554,10 +573,10 @@ const VEHICLES = {
   supercar:{name:"Apex GT",    emoji:"🏎️", level:2, cost:240, weight:88,  grip:64, parts:["spoiler","lights"]},
   muscle:  {name:"Brawler V8", emoji:"🚙", level:3, cost:300, weight:124, grip:58, parts:["spoiler","lights"]},
   police:  {name:"Police Cruiser", emoji:"🚓", level:3, cost:350, weight:112, grip:62, parts:["spoiler","lights"]},
-  crawler:   {name:"TRX Predator 4x4",     emoji:"🛻", level:1, cost:0,   weight:175, grip:82, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","rollcage","toolbox","flatbed","tank","crane"]},
+  crawler:   {name:"Ridgeclaw 4x4",       emoji:"🛻", level:1, cost:0,   weight:175, grip:82, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","rollcage","toolbox","flatbed","tank","crane"]},
   bouncer:   {name:"Viper Rock Bouncer",   emoji:"🦂", level:1, cost:0,   weight:152, grip:90, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","toolbox","crane"]},
   classic70: {name:"'78 Outlaw Squarebody",emoji:"🤠", level:1, cost:0,   weight:168, grip:84, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","rollcage","toolbox","flatbed"]},
-  outlaw69:  {name:"'69 Trail Mustang 4x4",emoji:"🐎", level:1, cost:0,   weight:146, grip:86, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","spoiler"]},
+  outlaw69:  {name:"'69 Trail Stallion 4x4",emoji:"🐎", level:1, cost:0,   weight:146, grip:86, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","spoiler"]},
   barn72:    {name:"'72 Barn-Find Dually", emoji:"🏚️", level:1, cost:0,   weight:185, grip:94, parts:["bullbar","stinger","winch","shackles","lights","pillars","underglow","snorkel","stacks","roofrack","spare","rollcage","toolbox","flatbed","crane"]},
   lmp1:      {name:"Gamma Lucille '67 LMP",emoji:"🏎️", level:1, cost:0,   weight:85,  grip:96, parts:["spoiler","lights","underglow"]},
   m40:       {name:"Fabrizio M40 '92",     emoji:"🇮🇹", level:1, cost:180, weight:92,  grip:92, parts:["spoiler","lights","underglow"]},
@@ -751,7 +770,7 @@ function grantVehicle(k, opts){
 function normalizeOwnedVehicles(){
   if(!Array.isArray(state.owned)) state.owned = [];
   state.owned = state.owned.filter(isKnownVehicle);
-  STARTER_VEHICLES.forEach(k => grantVehicle(k));
+  Object.keys(VEHICLES).forEach(k => grantVehicle(k));
   if((state.barnStep || 0) > 4) grantVehicle("barn72");
   if(Array.isArray(state.unlockedDealerIds)){
     state.unlockedDealerIds.forEach(id=>{
@@ -803,7 +822,130 @@ function vehicleCardArt(k, locked){
     body = `<path d="M6 26 l8-8 h14 l8-6 h10 l8 10 v8 h-48 z" fill="${paint}" stroke="${stroke}" stroke-width="1.2"/><path d="M28 12 l6-4 h10 l5 8 H30 z" fill="#9ec9e8" opacity=".5"/><circle cx="16" cy="32" r="5.5" fill="#111"/><circle cx="46" cy="32" r="5.5" fill="#111"/><circle cx="16" cy="32" r="2.2" fill="#9aa0a8"/><circle cx="46" cy="32" r="2.2" fill="#9aa0a8"/>`;
   }
   const dim = locked ? `style="filter:grayscale(1) brightness(.45)"` : "";
-  return `<svg viewBox="0 0 60 40" ${dim} aria-hidden="true">${body}</svg>`;
+  return `<img class="vthumb" data-vthumb="${k}" alt="" hidden><svg viewBox="0 0 60 40" ${dim} aria-hidden="true">${body}</svg>`;
+}
+const _vthumbCache = {};
+let _vthumbR = null;
+function _vthumbRenderer(){
+  if(_vthumbR) return _vthumbR;
+  const r = new THREE.WebGLRenderer({antialias:true, alpha:false, preserveDrawingBuffer:true});
+  r.setPixelRatio(1); r.setSize(240, 140);
+  r.setClearColor(0xd5deee, 1);
+  if(THREE.SRGBColorSpace) r.outputColorSpace = THREE.SRGBColorSpace;
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xd5deee);
+  try{
+    const pm = new THREE.PMREMGenerator(r);
+    scene.environment = pm.fromScene(new THREE.RoomEnvironment(r), 0.04).texture;
+    pm.dispose();
+  }catch(e){}
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9eb0c8, 1.25));
+  const dl = new THREE.DirectionalLight(0xffffff, 2.4); dl.position.set(5, 8, 4); scene.add(dl);
+  const fl = new THREE.DirectionalLight(0xfff4e0, 0.7); fl.position.set(-4, 3, -2); scene.add(fl);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(12, 28), new THREE.MeshStandardMaterial({color:0xc5cedd, roughness:0.92, metalness:0}));
+  ground.rotation.x = -Math.PI/2; ground.position.y = -0.02; scene.add(ground);
+  const cam = new THREE.PerspectiveCamera(28, 240/140, 0.05, 80);
+  _vthumbR = {r, scene, cam};
+  return _vthumbR;
+}
+function _shotGroupThumb(g){
+  const T = _vthumbRenderer();
+  const box = new THREE.Box3().setFromObject(g);
+  const size = box.getSize(new THREE.Vector3());
+  if(size.x + size.y + size.z < 0.05) return "";
+  const center = box.getCenter(new THREE.Vector3());
+  g.position.sub(center);
+  const seated = new THREE.Box3().setFromObject(g);
+  g.position.y -= seated.min.y;
+  T.scene.add(g);
+  const span = Math.max(size.x, size.y * 1.4, size.z, 0.5);
+  const dist = span * 1.65;
+  T.cam.position.set(dist * 0.78, dist * 0.36, dist * 0.92);
+  T.cam.lookAt(0, size.y * 0.32, 0);
+  T.r.render(T.scene, T.cam);
+  const url = T.r.domElement.toDataURL("image/jpeg", 0.86);
+  T.scene.remove(g);
+  return url.length > 80 ? url : "";
+}
+function _showVThumb(el, url){
+  if(!el || !url || url.length < 80) return;
+  el.src = url;
+  el.hidden = false;
+  const svg = el.parentElement && el.parentElement.querySelector("svg");
+  if(svg) svg.style.display = "none";
+}
+function fillGarageThumbs(){
+  const els = Array.from(document.querySelectorAll("[data-vthumb]"));
+  const jobs = [];
+  els.forEach(el=>{
+    const k = el.getAttribute("data-vthumb");
+    const paint = vehiclePaintColor(k);
+    const key = k + "|" + paint;
+    if(_vthumbCache[key]){ _showVThumb(el, _vthumbCache[key]); return; }
+    if(CAR_MODELS[k]){ jobs.push({el, k, paint, key, src: CAR_MODELS[k]}); return; }
+    if(typeof isRaceCarType === "function" && isRaceCarType(k)){
+      try{
+        const url = raceCarThumbURL(k, paint);
+        _vthumbCache[key] = url;
+        _showVThumb(el, url);
+      }catch(e){}
+    }
+  });
+  const bySrc = {};
+  jobs.forEach(j=>{ (bySrc[j.src] || (bySrc[j.src] = [])).push(j); });
+  const first = {car:0, supercar:1, muscle:2, moto:3, crawler:4, lmp1:5, gtr34:6, classic70:7, outlaw69:8, dirtbike:9, sportbike:10, chopper:11, atv:12};
+  const srcs = Object.keys(bySrc).sort((a,b)=>{
+    const ra = Math.min.apply(null, bySrc[a].map(j=>first[j.k]??40));
+    const rb = Math.min.apply(null, bySrc[b].map(j=>first[j.k]??40));
+    return ra - rb;
+  });
+  const loader = (typeof getGLTFLoader === "function") ? getGLTFLoader() : null;
+  let si = 0;
+  const step = ()=>{
+    if(!loader || si >= srcs.length) return;
+    const src = srcs[si++];
+    loader.load(src, gltf=>{
+      bySrc[src].forEach(job=>{
+        try{
+          const g = gltf.scene.clone(true);
+          const yawFix = (typeof MODEL_YAW_FIX !== "undefined") ? MODEL_YAW_FIX[job.k] : 0;
+          if(yawFix) g.rotation.y = yawFix;
+          else {
+            const rb = new THREE.Box3().setFromObject(g);
+            const rs = rb.getSize(new THREE.Vector3());
+            let rig = false;
+            g.traverse(o=>{ if(o.name==="Wheel_FL" || o.name==="Body_Shell") rig = true; });
+            if(!rig && rs.z > rs.x * 1.2) g.rotation.y = Math.PI / 2;
+          }
+          const paintCol = new THREE.Color(job.paint || "#c5cdd6");
+          g.traverse(o=>{
+            if(!o.isMesh) return;
+            o.castShadow = false; o.receiveShadow = false;
+            if(!o.material) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            const cloned = mats.map(m=>{
+              const nm = m.clone();
+              const nml = ((nm.name || "") + " " + (o.name || "")).toLowerCase();
+              const skip = /glass|window|tire|tyre|rubber|rim|wheel|chrome|carbon|light|lamp|emiss|interior|seat|disc|brake|caliper|grille|grill|leather|lens/.test(nml);
+              const col = nm.color;
+              const lum = col ? (0.299*col.r + 0.587*col.g + 0.114*col.b) : 1;
+              if(!skip && lum > 0.16){ nm.color.copy(paintCol); if(nm.metalness > 0.92) nm.metalness = 0.72; }
+              return nm;
+            });
+            o.material = Array.isArray(o.material) ? cloned : cloned[0];
+          });
+          const url = _shotGroupThumb(g);
+          if(url){
+            _vthumbCache[job.key] = url;
+            document.querySelectorAll('[data-vthumb="'+job.k+'"]').forEach(n=>_showVThumb(n, url));
+          }
+        }catch(e){}
+      });
+      setTimeout(step, 16);
+      }, undefined, err=>{ console.warn("thumb", src, err && (err.message || err)); setTimeout(step, 16); });
+  };
+  step();
 }
 function garageVehicleKeys(){
   normalizeOwnedVehicles();
@@ -812,8 +954,7 @@ function garageVehicleKeys(){
     if(k === state.current) return 0;
     if(state.owned.includes(k) && (isMotoType(k) || isQuadType(k))) return 1;
     if(state.owned.includes(k)) return 2;
-    if(state.level >= (VEHICLES[k].level || 1)) return 3;
-    return 4;
+    return 3;
   };
   return keys.slice().sort((a,b)=>{
     const d = rank(a) - rank(b);
@@ -1263,7 +1404,7 @@ function carSpec3D(type){
     case "supercar":return {len:4.0,wid:1.86,bodyH:0.46,cabinH:0.34,cabinLen:1.35,cabinX:-0.1,wheelR:0.46,axleF:1.34,axleR:-1.3};
     case "muscle":  return {len:4.1,wid:1.80,bodyH:0.56,cabinH:0.46,cabinLen:1.55,cabinX:-0.15,wheelR:0.48,axleF:1.32,axleR:-1.3};
     case "police":  return {len:4.2,wid:1.84,bodyH:0.54,cabinH:0.46,cabinLen:1.60,cabinX:-0.10,wheelR:0.47,axleF:1.34,axleR:-1.32};
-    case "fire":    return {len:4.8,wid:2.05,bodyH:0.95,cabinH:0.78,cabinLen:1.25,cabinX:1.35,wheelR:0.52,axleF:1.60,axleR:-1.45,bed:true};
+    case "fire":    return {len:6.6,wid:2.35,bodyH:1.15,cabinH:0.9,cabinLen:1.7,cabinX:1.7,wheelR:0.52,axleF:2.15,axleR:-2.05,bed:true};
     case "crawler":   return {len:4.46,wid:2.34,bodyH:0.78,cabinH:0.64,cabinLen:1.36,cabinX:0.05,wheelR:0.48,axleF:1.42,axleR:-1.42,bed:true};
     case "bouncer":   return {len:4.42,wid:2.42,bodyH:0.74,cabinH:0.62,cabinLen:1.32,cabinX:0.02,wheelR:0.52,axleF:1.42,axleR:-1.42,bed:true};
     case "classic70": return {len:4.52,wid:2.30,bodyH:0.80,cabinH:0.64,cabinLen:1.15,cabinX:0.18,wheelR:0.49,axleF:1.42,axleR:-1.42,bed:true};
@@ -1275,11 +1416,11 @@ function carSpec3D(type){
     case "supra98":   return {len:4.38,wid:2.06,bodyH:0.46,cabinH:0.36,cabinLen:1.32,cabinX:-0.06,wheelR:0.40,axleF:1.42,axleR:-1.42,bed:false};
     case "nekoma18":  return {len:4.44,wid:2.10,bodyH:0.46,cabinH:0.36,cabinLen:1.35,cabinX:-0.02,wheelR:0.40,axleF:1.42,axleR:-1.42,bed:false};
     case "truck":   return {len:4.2,wid:1.92,bodyH:0.70,cabinH:0.62,cabinLen:1.30,cabinX:0.55,wheelR:0.52,axleF:1.36,axleR:-1.34,bed:true};
-    case "monster": return {len:4.3,wid:2.05,bodyH:0.80,cabinH:0.66,cabinLen:1.35,cabinX:0.30,wheelR:0.92,axleF:1.45,axleR:-1.45,bed:true};
+    case "monster": return {len:4.3,wid:2.7,bodyH:0.80,cabinH:0.66,cabinLen:1.35,cabinX:0.30,wheelR:1.15,axleF:1.45,axleR:-1.45,bed:true};
     case "armored": return {len:4.3,wid:1.95,bodyH:0.75,cabinH:0.64,cabinLen:1.30,cabinX:0.55,wheelR:0.54,axleF:1.36,axleR:-1.34,bed:true};
     case "dump":    return {len:4.6,wid:2.00,bodyH:0.85,cabinH:0.70,cabinLen:1.10,cabinX:1.30,wheelR:0.54,axleF:1.55,axleR:-1.4,bed:true};
     case "bigrig":  return {len:4.6,wid:2.00,bodyH:0.95,cabinH:0.80,cabinLen:1.20,cabinX:1.30,wheelR:0.52,axleF:1.55,axleR:-1.4,bed:true};
-    case "tractor": return {len:3.0,wid:1.66,bodyH:0.72,cabinH:0.62,cabinLen:1.10,cabinX:-0.3,wheelR:0.42,axleF:1.0,axleR:-1.0,bigRear:true};
+    case "tractor": return {len:3.9,wid:2.15,bodyH:1.05,cabinH:0.85,cabinLen:1.15,cabinX:-0.15,wheelR:0.72,axleF:1.15,axleR:-1.05,bigRear:true};
     case "moto":    return {len:2.6,wid:0.7,bodyH:0.42,cabinH:0,cabinLen:0,cabinX:0,wheelR:0.5, axleF:1.0, axleR:-1.0, moto:true};
     case "dirtbike":return {len:2.5,wid:0.7,bodyH:0.50,cabinH:0,cabinLen:0,cabinX:0,wheelR:0.56,axleF:1.05,axleR:-1.05,moto:true};
     case "sportbike":return{len:2.7,wid:0.7,bodyH:0.34,cabinH:0,cabinLen:0,cabinX:0,wheelR:0.44,axleF:1.15,axleR:-1.0, moto:true};
@@ -1372,9 +1513,9 @@ function showroomInit(){
   renderer.setClearColor(0x0b0d14, 1.0);
 
   const scene=new THREE.Scene();
-  const camera=new THREE.PerspectiveCamera(45,1,0.1,100);
-  // Wide, low eye-level Speed-Shop angle so Ceiling Hex LEDs, Back Wall Cabinets/Pegboard, Left Tire Rack & Right V8 Engine Stand all frame the truck!
-  camera.position.set(2.85, 1.48, 5.45);
+  const camera=new THREE.PerspectiveCamera(45,1,0.25,160);
+  // Front of the open bay, close enough that the car and garage stay inside the view.
+  camera.position.set(2.7, 1.55, 5.5);
 
   scene.add(new THREE.AmbientLight(0xb7b3ad, 0.22));
   scene.add(new THREE.HemisphereLight(0xe8e4dc, 0x16181d, 0.32));
@@ -1600,13 +1741,25 @@ function showroomInit(){
 
   const controls=new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping=true; controls.dampingFactor=0.08;
-  controls.autoRotate=true; controls.autoRotateSpeed=0.45;
-  controls.enablePan=false; controls.minDistance=4.0; controls.maxDistance=11.5;
-  controls.minPolarAngle=0.38; controls.maxPolarAngle=Math.PI/2-0.05;
-  controls.target.set(0, 1.05, -0.45);
-  camera.position.set(6.4, 2.55, 8.2);
+  controls.autoRotate=false; controls.autoRotateSpeed=0;
+  controls.enablePan=false;
+  controls.minDistance=3.6;
+  controls.maxDistance=6.35;
+  controls.minPolarAngle=1.15;
+  controls.maxPolarAngle=Math.PI/2 - 0.28;
+  controls.minAzimuthAngle=-0.7;
+  controls.maxAzimuthAngle=0.7;
+  controls.target.set(0, 0.95, 0.05);
+  camera.lookAt(controls.target);
+  camera.updateProjectionMatrix();
+  scene.traverse(function(obj){
+    if(!obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach(function(m){ if(m && "side" in m) m.side = THREE.DoubleSide; });
+  });
   SR={renderer,scene,camera,controls,carGroup:null,raf:null,ledMats,ledLight,quality:q,floorMat,upperWallMat,_cine:1,shopProps:[]};
-  startShowroomCinematic(SR);
+  try{ window.SR = SR; }catch(e){}
+  frameShowroomCamera(SR);
   try{ getGLTFLoader(); }catch(e){}
   loadShowroomPBR(SR);
   addShowroomRaceShopExtras(SR);
@@ -1623,7 +1776,7 @@ function startShowroomCinematic(sr){
   if(!sr || !sr.camera || !sr.controls) return;
   sr._cine = 1;
   sr._cineFrom = sr.camera.position.clone();
-  sr._cineTo = new THREE.Vector3(2.85, 1.48, 5.45);
+  sr._cineTo = new THREE.Vector3(2.7, 1.55, 5.5);
   sr._cineStart = performance.now();
   sr.controls.autoRotate = true;
   sr.controls.autoRotateSpeed = 0.35;
@@ -2285,7 +2438,8 @@ function buildRaceCar3D(g, type, c){
   const M = _rcMats(S, c);
   const half = S.len/2;
   const body = new THREE.Group(); body.name="Body_Shell";
-  const add = (m, parent)=>{ m.castShadow=true; m.receiveShadow=false; (parent||body).add(m); return m; };
+  const lite = !!(c && c._rivalLite);
+  const add = (m, parent)=>{ if(!lite) m.castShadow=true; m.receiveShadow=false; (parent||body).add(m); return m; };
   const topAt = x => { const s=_rcSection(S,x); return s.y1; };
   const shoulderAt = x => { const s=_rcSection(S,x); return {y:s.ys, w:s.w*(1-s.tumble), wOut:s.w}; };
 
@@ -2351,7 +2505,7 @@ function buildRaceCar3D(g, type, c){
   }
   _rcAddWing(S, M, body, add, topAt, shoulderAt);
   _rcAddDetails(S, M, c, body, add, topAt, shoulderAt);
-  _rcAddLivery(S, M, body, add, topAt);
+  if(!lite) _rcAddLivery(S, M, body, add, topAt);
 
   // 4) wheels (separate spinning nodes) + calipers on the body
   const _calipers=[];
@@ -2374,7 +2528,7 @@ function buildRaceCar3D(g, type, c){
   g.userData.rig={nodes, restPos, c};
   g.userData.raceCar=type;
   applyRiggedPose(g.userData.rig, 0.25, 0, 0, 0, 0, false);
-  if(typeof ensureTruckMudSystem === "function" && typeof updateTruckVisualMud === "function" && g!==window._rcThumbGroup){
+  if(!lite && typeof ensureTruckMudSystem === "function" && typeof updateTruckVisualMud === "function" && g!==window._rcThumbGroup){
     ensureTruckMudSystem(g, type); updateTruckVisualMud(g, (c && c.mudLevel) || 0);
   }
   return true;
@@ -2691,7 +2845,7 @@ RACE_CAR_TYPES.forEach(t=>{
   S.paint = m.paint || "#dc2626";
   if(!VEHICLES[t]) VEHICLES[t] = {name:m.name||S.vName, emoji:S.emoji||"🏎️", level:1, cost:m.cost||150, weight:95, grip:90, parts:["spoiler","lights","underglow"]};
 });
-try{ if(state && Array.isArray(state.unlockedDealerIds)) state.unlockedDealerIds.forEach(id=>{ if(RACE_CAR_SPECS[id] && !state.owned.includes(id)) state.owned.push(id); }); }catch(e){}
+try{ if(typeof normalizeOwnedVehicles === "function"){ normalizeOwnedVehicles(); save(); } }catch(e){}
 /* RACE_CARS_V18_END */
 
 
@@ -2712,7 +2866,7 @@ const CAR_MODELS = {
   classic70: "assets/models/jax_classic_70s_03.glb",
   outlaw69:  "assets/models/jax_muscle_outlaw_04.glb",
   barn72:    "assets/models/jax_classic_70s_03.glb",
-  lmp1:      "assets/models/jax_lmp_hypercar_05.glb",
+  lmp1:      TEVY_MODEL("formula-car"),
   m40:       TEVY_MODEL("supercar"),
   gtr34:     TEVY_MODEL("rally-car"),
   supra98:   TEVY_MODEL("rally-car"),
@@ -2720,9 +2874,9 @@ const CAR_MODELS = {
   truck:     TEVY_MODEL("pickup-truck"),
   armored:   "assets/models/pickup-armored.glb",
   dump:      TEVY_MODEL("dump-truck"),
-  fire:      TEVY_MODEL("fuel-truck"),
+  fire:      TEVY_MODEL("fire-engine"),
   monster:   TEVY_MODEL("pickup-truck"),
-  tractor:   TEVY_MODEL("pickup-truck"),
+  tractor:   TEVY_MODEL("farm-tractor"),
   moto:      TEVY_MODEL("sport-motorcycle"),
   dirtbike:  TEVY_MODEL("dirt-bike"),
   sportbike: TEVY_MODEL("sport-motorcycle"),
@@ -2938,14 +3092,6 @@ function attachRiggedAddons(bodyNode, c){
       p2.position.set(-0.65, 0.34, z); bodyNode.add(p2);
     });
   }
-  if(dec === "mud" || (c.mudLevel||0) > 0.12){
-    const mAmt = dec==="mud" ? 0.85 : Math.min(1.0, c.mudLevel||0);
-    const mudMat = new THREE.MeshStandardMaterial({color:0x4a321c, roughness:0.96, metalness:0.04});
-    [-0.97, 0.97].forEach(z=>{
-      const m1 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.28*mAmt + 0.08, 0.05), mudMat);
-      m1.position.set(0.0, 0.14, z); bodyNode.add(m1);
-    });
-  }
   if(state.previewBarnWreck && (state.barnStep||1) < 4){
     const rustMat = new THREE.MeshStandardMaterial({color:0x7a3418, roughness:0.95, metalness:0.25});
     const rPatch = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 1.3), rustMat);
@@ -3008,6 +3154,37 @@ function applyRiggedPose(rig, steerRad, wheelSpin, fTrav, rTrav, rollRad, lift){
   });
 }
 
+function dressMonsterTruck(m){
+  const wheels = [];
+  m.traverse(o=>{
+    if(!o.parent || !/^wheel_/i.test(o.name) || /^wheel_/i.test(o.parent.name)) return;
+    wheels.push(o);
+  });
+  if(!wheels.length) return;
+  const parked = wheels.map(w=>({w:w, parent:w.parent}));
+  parked.forEach(p=>p.parent.remove(p.w));
+  m.updateMatrixWorld(true);
+  const bodyH = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).y || 1;
+  parked.forEach(p=>p.parent.add(p.w));
+  m.updateMatrixWorld(true);
+  const wheelH = new THREE.Box3().setFromObject(wheels[0]).getSize(new THREE.Vector3()).y || 0.2;
+  const mul = Math.max(1, (bodyH * 1.7) / wheelH);
+  const fl = wheels.find(w=>/FL/i.test(w.name));
+  const fr = wheels.find(w=>/FR/i.test(w.name));
+  const axis = (fl && fr && Math.abs(fl.position.x-fr.position.x) >= Math.abs(fl.position.z-fr.position.z)) ? "x" : "z";
+  const sY = Math.abs(m.scale.y) || 1;
+  wheels.forEach(o=>{
+    o.scale.multiplyScalar(mul);
+    const cur = o.position[axis];
+    o.position[axis] = cur + Math.sign(cur || 1) * Math.abs(cur) * 0.42;
+  });
+  const lift = (bodyH * 0.16) / sY;
+  m.children.forEach(o=>{
+    if(/^wheel_/i.test(o.name)) return;
+    o.position.y += lift;
+  });
+}
+
 function placeModel(g,type,c,scene){
   const s=carSpec3D(type);
   const m=scene.clone(true);
@@ -3047,7 +3224,7 @@ function placeModel(g,type,c,scene){
         } else if(mname==="Headlight_Emissive"){
           const lOn = (c.parts||[]).includes("lights") || type==="crawler";
           nm.emissiveIntensity = lOn ? 4.5 : 1.2;
-        } else if(!isRiggedCrawler){
+        } else if(!isRiggedCrawler && type!=="fire" && type!=="tractor"){
           const nml=(mname||"").toLowerCase();
           const skip=/glass|window|tire|tyre|rubber|rim|chrome|carbon|light|lamp|emiss|interior|seat|disc|brake|caliper|grille|grill|plastic|leather|trim|mirror|lens|badge|interior/.test(nml);
           const body=/paint|body|coat|lacquer|carpaint|exterior|shell|hood|door|bumper|fender|wing|spoiler/.test(nml);
@@ -3066,6 +3243,7 @@ function placeModel(g,type,c,scene){
   let box=new THREE.Box3().setFromObject(m), size=box.getSize(new THREE.Vector3());
   const scale=(s.len)/(Math.max(size.x,size.z)||1);
   m.scale.setScalar(scale);
+  if(type==="monster") dressMonsterTruck(m);
   box=new THREE.Box3().setFromObject(m);
   const ctr=box.getCenter(new THREE.Vector3());
   m.position.x-=ctr.x; m.position.z-=ctr.z; m.position.y-=box.min.y;
@@ -3076,6 +3254,7 @@ function placeModel(g,type,c,scene){
     applyRiggedPose(g.userData.rig, 0.25, 0, 0, 0, 0, !!c.lift);
   }
   g.add(m);
+  g.userData.modelKind = "glb";
   if(typeof ensureTruckMudSystem === "function" && typeof updateTruckVisualMud === "function"){
     ensureTruckMudSystem(g, type);
     updateTruckVisualMud(g, (c && c.mudLevel) || 0);
@@ -3122,6 +3301,7 @@ function loadCarModel(g,type,c,url){
   const fallback = function(){
     if(isRaceCarType(type)) buildRaceCar3D(g,type,c);
     else buildProceduralCar(g,type,c);
+    g.userData.modelKind = "procedural";
   };
   if(!url){ fallback(); return; }
   try{
@@ -3370,11 +3550,25 @@ function buildProceduralCar(g,type,c){
   }
 }
 
+function frameShowroomCamera(sr){
+  if(!sr || !sr.camera || !sr.controls) return;
+  sr._cine = 0;
+  sr.controls.autoRotate = false;
+  const target = new THREE.Vector3(0, 0.85, 0.15);
+  sr.controls.target.copy(target);
+  sr.camera.position.set(2.15, 1.35, 4.55);
+  sr.camera.near = 0.2;
+  sr.camera.far = 60;
+  sr.camera.lookAt(target);
+  sr.camera.updateProjectionMatrix();
+  sr.controls.update();
+}
 function showroomResize(){
   const sr=SR, stage=$("#stage"); if(!sr||!stage) return;
   const w=stage.clientWidth||320, h=stage.clientHeight||240;
   sr.renderer.setSize(w,h,false);
-  sr.camera.aspect=w/h; sr.camera.updateProjectionMatrix();
+  sr.camera.aspect=w/h;
+  frameShowroomCamera(sr);
 }
 
 function showroomLoop(){
@@ -3463,7 +3657,7 @@ function render(){
 function garageScreen(){
   const type = state.current, c = cfg(type), v = VEHICLES[type];
   const vtiles = garageVehicleKeys().map(k=>{
-    const vv=VEHICLES[k], owned=state.owned.includes(k), locked=state.level<vv.level;
+    const vv=VEHICLES[k], owned=state.owned.includes(k), locked=!owned && state.level<vv.level;
     const cls = "vcard "+(k===type?"sel ":"")+(owned?"owned ":"")+(locked?"locked":"");
     const rs = raceStats(k, owned ? cfg(k) : {engine:"stock", parts:[], paint:vv.paint});
     const art = `<div class="vcard-art">${vehicleCardArt(k, locked)}</div>`;
@@ -3484,7 +3678,7 @@ function garageScreen(){
     const locked=state.level<p.level;
     const cls="tile palitem "+(on?"sel ":"")+(owned?"owned ":"")+(locked?"locked":"");
     const catTag = p.cat ? `<div style="font-size:9px;color:var(--muted);margin-top:1px">${p.cat}</div>` : "";
-    const foot = owned||state.level>=p.level ? (owned?(on?'<div class="price" style="color:var(--good)">BOLTED ON</div>':'<div class="price">tap to bolt</div>'):`<div class="price">🪙${p.cost} + 🧠</div>`) : `<div class="lock">🔒 Lv${p.level}</div>`;
+    const foot = owned||state.level>=p.level ? (owned?(on?'<div class="price" style="color:var(--good)">BOLTED ON</div>':'<div class="price">tap to bolt</div>'):`<div class="price">🪙${p.cost}</div>`) : `<div class="lock">🔒 Lv${p.level}</div>`;
     return `<button class="${cls}" data-part="${pk}"><span class="emoji">${p.emoji}</span>${p.name}${catTag}${foot}</button>`;
   }).join("") || `<div class="sub">No add-ons for this one yet.</div>`;
 
@@ -3499,7 +3693,7 @@ function garageScreen(){
     const cls="tile "+(sel?"sel ":"")+(owned&&!sel?"owned ":"")+(locked?"locked":"");
     const foot = sel?'<div class="price" style="color:var(--good)">INSTALLED</div>'
       : (locked?`<div class="lock">🔒 Lv${en.level}</div>`
-      : (owned?'<div class="price">tap</div>':`<div class="price">🪙${en.cost} + 🧠</div>`));
+      : (owned?'<div class="price">tap</div>':`<div class="price">🪙${en.cost}</div>`));
     return `<button class="${cls}" data-engine="${k}"><span class="emoji">${en.emoji}</span>${en.name}<div class="sub" style="font-size:10px;margin:2px 0 0">⚡${en.power} HP</div>${foot}</button>`;
   }).join("");
 
@@ -3520,10 +3714,13 @@ function garageScreen(){
         <button class="btn sm" id="btn_dealership" style="background:linear-gradient(180deg,#10b981,#059669);color:#04130d;font-weight:900;padding:8px 12px">Dealership (23)</button>
         <button class="btn sm" id="btn_shop_led" style="background:#0284c7;color:#fff;padding:8px 10px">LED: ${SHOP_LED_PRESETS[(state.shopLedIdx||0)%SHOP_LED_PRESETS.length].name}</button>
         <button class="btn sm gold" id="carshowbtn" style="padding:8px 11px">Car Show</button>
-        <button class="btn sm green" id="openbrain" style="padding:8px 11px">Brain Boost</button>
       </div>
     </div>
-    <div id="stage"><div class="spinhint">drag to spin • pinch/scroll to zoom • live 3D suspension flex</div></div>
+    <button type="button" class="chat-launch" id="garagechat">
+      <b>Chat</b>
+      <span>Talk, ask anything, or say “draw a …” for a picture</span>
+    </button>
+    <div id="stage"><div class="spinhint">drag to spin • pinch or scroll to zoom • the car stays in view</div></div>
 
     <!-- LIVE RIG CONDITION, MUD COAT, PRESSURE WASHER & REPAIR BAR -->
     <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
@@ -3600,30 +3797,15 @@ function garageScreen(){
       </div>
     </div>
 
-    <div class="card" style="border-color:#36c98a;background:linear-gradient(180deg,#18304c,#1b2854)">
-      <div class="row" style="justify-content:space-between;align-items:center">
-        <div>
-          <b>🪙 How to Earn Coins, Points &amp; Unlock Upgrades</b>
-          <div class="sub" style="margin:2px 0 0">Complete Spelling, English &amp; Math challenges or hit the 3D trails!</div>
-        </div>
-        <span class="chip" style="background:#1f9e69;color:#fff">🔥 Streak: ${state.brainStreak||0}</span>
-      </div>
-      <div class="grid g3" style="margin-top:10px">
-        <button class="tile" id="earn_spell" style="border-color:#5bff9b"><span class="emoji">✍️</span>Spelling Builder<div class="price">+🪙45 · +⭐25 XP</div></button>
-        <button class="tile" id="earn_mem" style="border-color:#5b8cff"><span class="emoji">🧠</span>2-Sentence Memory<div class="price">+🪙45 · +⭐25 XP</div></button>
-        <button class="tile" id="earn_math" style="border-color:#ffd14d"><span class="emoji">⚡</span>Shop Math &amp; English<div class="price">+🪙40 · +⭐20 XP</div></button>
-      </div>
-    </div>
-
     <div class="card">
       <b style="letter-spacing:.5px;text-transform:uppercase">Choose your ride</b>
-      <div class="sub">Tap a card to put it on the lift. Locked rides show a silhouette until you earn them.</div>
+      <div class="sub">Every car, truck, and bike is already in the garage. Tap a card to put it on the lift. Same garage for Jax and Daniel.</div>
       <div class="grid g3" id="vehicles">${vtiles}</div>
     </div>
 
     <div class="card">
       <b>② Custom Parts Shopping List (${equippedCount}/${vParts.length} Bolted On)</b>
-      <div class="sub">Tap any part to buy &amp; bolt it directly onto your 3D truck! New upgrades trigger a quick Brain Boost challenge.</div>
+      <div class="sub">Tap a part to buy it with coins and bolt it on. No quiz.</div>
       <div class="grid g3" id="parts">${ptiles}</div>
     </div>
 
@@ -3687,6 +3869,7 @@ function garageScreen(){
 
 function wireGarage(){
   document.querySelectorAll("[data-vehicle]").forEach(b=>b.onclick=()=>selectVehicle(b.dataset.vehicle));
+  try{ fillGarageThumbs(); }catch(e){}
   document.querySelectorAll("[data-engine]").forEach(b=>b.onclick=()=>selectEngine(b.dataset.engine));
   document.querySelectorAll("[data-paint]").forEach(b=>b.onclick=()=>{ cfg(state.current).paint=b.dataset.paint; save(); render(); });
   document.querySelectorAll("[data-wheel]").forEach(b=>b.onclick=()=>{ cfg(state.current).wheel=b.dataset.wheel; save(); render(); });
@@ -3694,9 +3877,7 @@ function wireGarage(){
   document.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.toggle, c=cfg(state.current);
     if(k==="lift" && !c.lift){
-      openBrainBoostGate("Install +4-Inch Lift Kit", ()=>{
-        c.lift=true; c.suspTravel=Math.max(0.24, c.suspTravel||0.24); save(); render();
-      });
+      c.lift=true; c.suspTravel=Math.max(0.24, c.suspTravel||0.24); save(); render();
       return;
     }
     c[k]=!c[k]; save(); render();
@@ -3765,23 +3946,20 @@ function wireGarage(){
     const sObj = BARN_STEPS[curStep - 1];
     if(!sObj) return;
     if(state.coins < sObj.cost){
-      toast(`Need 🪙${sObj.cost} — tap the green Brain Boost button to build it FREE!`);
+      toast(`Need 🪙${sObj.cost} for this step. Earn coins in Jobs or Drive.`);
       return;
     }
     addCoins(-sObj.cost);
     completeBarnStep();
   };
-  const bbb=$("#btn_barn_brain");
+  const bbb=$("#btn_barn_free");
   if(bbb) bbb.onclick=()=>{
     const curStep = state.barnStep || 1;
     const sObj = BARN_STEPS[curStep - 1];
     if(!sObj) return;
-    openBrainBoostGate(`Restore ${sObj.name}`, ()=>completeBarnStep());
+    completeBarnStep();
   };
-  const ob=$("#openbrain"); if(ob) ob.onclick=()=>openBrainBoostGate("Earn Bonus Garage Coins", null, "spell");
-  const es=$("#earn_spell"); if(es) es.onclick=()=>openBrainBoostGate("Spelling Builder Bonus", null, "spell");
-  const em=$("#earn_mem");   if(em) em.onclick=()=>openBrainBoostGate("2-Sentence Memory Bonus", null, "memory");
-  const ema=$("#earn_math"); if(ema) ema.onclick=()=>openBrainBoostGate("Shop Math & English Bonus", null, "math");
+  const gchat=$("#garagechat"); if(gchat) gchat.onclick=()=>{ SFX.tap(); openAIChat(); };
 
   const td=$("#testdrive"); if(td) td.onclick=()=>setScreen("drive");
   const td3=$("#testdrive3d"); if(td3) td3.onclick=()=>{ setScreen("drive"); setTimeout(()=>start3DChapterMode(), 60); };
@@ -3855,7 +4033,7 @@ function barnFindWorkbenchHtml(){
     </div>
     <div class="row" style="gap:8px">
       <button class="btn gold" id="btn_barn_coins" style="flex:1;padding:9px;font-size:12.5px">🔩 Wrench &amp; Build (🪙${sObj.cost})</button>
-      <button class="btn green" id="btn_barn_brain" style="flex:1;padding:9px;font-size:12.5px">🧠 Build Free via Brain Boost!</button>
+      <button class="btn green" id="btn_barn_free" style="flex:1;padding:9px;font-size:12.5px">Build this step free</button>
     </div>
   </div>`;
 }
@@ -3913,7 +4091,7 @@ const DEALERSHIP_CATALOG = [
   {id:"vesuvio19",vKey:"vesuvio19",name:"VESUVIO ROSSA GT '19",  flag:"🇮🇹 IT", pp:700, col:"#d00000", silhouette:"super", cc:"3902 cc", drive:"MR",  hp:"710 bhp / 8000 rpm", tq:"78.5 kgfm / 3250 rpm", dim:"4610 / 1979 / 1206 mm", wt:"1330 kg", asp:"TT V8",  cost:260},
   {id:"subaru98", vKey:"subaru98",    name:"PLEIADES 22B WRC '98",  flag:"🇯🇵 JP", pp:580, col:"#0369a1", silhouette:"coupe", cc:"2212 cc", drive:"AWD", hp:"280 bhp / 6000 rpm", tq:"37.0 kgfm / 3200 rpm", dim:"4365 / 1770 / 1390 mm", wt:"1270 kg", asp:"TC",     cost:150},
   {id:"rx7",      vKey:"rx7",  name:"ROTOR SPIRIT FD '97",    flag:"🇯🇵 JP", pp:570, col:"#eab308", silhouette:"coupe", cc:"1308 cc", drive:"FR",  hp:"276 bhp / 6500 rpm", tq:"32.0 kgfm / 5000 rpm", dim:"4285 / 1760 / 1230 mm", wt:"1280 kg", asp:"TT",     cost:145},
-  {id:"crawler",  vKey:"crawler",  name:"TRX PREDATOR 4x4 '25",  flag:"🇺🇸 US", pp:610, col:"#ea580c", silhouette:"truck", cc:"6166 cc", drive:"4WD", hp:"702 bhp / 6100 rpm", tq:"89.8 kgfm / 4800 rpm", dim:"5916 / 2235 / 2055 mm", wt:"2880 kg", asp:"SC V8",  cost:0},
+  {id:"crawler",  vKey:"crawler",  name:"RIDGECLAW 4x4 '25",  flag:"🇺🇸 US", pp:610, col:"#ea580c", silhouette:"truck", cc:"6166 cc", drive:"4WD", hp:"702 bhp / 6100 rpm", tq:"89.8 kgfm / 4800 rpm", dim:"5916 / 2235 / 2055 mm", wt:"2880 kg", asp:"SC V8",  cost:0},
   {id:"bouncer",  vKey:"bouncer",  name:"VIPER ROCK BOUNCER",    flag:"🇺🇸 US", pp:645, col:"#22c55e", silhouette:"truck", cc:"7000 cc", drive:"4WD", hp:"850 bhp / 6800 rpm", tq:"98.0 kgfm / 4600 rpm", dim:"4420 / 2420 / 1980 mm", wt:"1780 kg", asp:"SC V8",  cost:0},
   {id:"classic70",vKey:"classic70",name:"'78 OUTLAW SQUAREBODY", flag:"🇺🇸 US", pp:565, col:"#d97706", silhouette:"truck", cc:"7440 cc", drive:"4WD", hp:"485 bhp / 5200 rpm", tq:"74.0 kgfm / 3400 rpm", dim:"5380 / 2280 / 2040 mm", wt:"2420 kg", asp:"NA V8",  cost:0},
   {id:"barn72",   vKey:"barn72",   name:"'72 BARN-FIND DUALLY",  flag:"🇺🇸 US", pp:680, col:"#9a3412", silhouette:"truck", cc:"6690 cc", drive:"4WD", hp:"920 bhp / 4200 rpm", tq:"142.0 kgfm / 2600 rpm",dim:"5820 / 2480 / 2120 mm", wt:"3150 kg", asp:"TT Dsl", cost:0},
@@ -3966,11 +4144,11 @@ let _selectedDealerId = "m40";
 window.openDealershipModal = function(selId){
   if(selId) _selectedDealerId = selId;
   const selItem = DEALERSHIP_CATALOG.find(x=>x.id===_selectedDealerId) || DEALERSHIP_CATALOG[1];
-  const isOwned = state.owned.includes(selItem.vKey) && (selItem.cost===0 || (state.unlockedDealerIds||[]).includes(selItem.id));
+  const isOwned = state.owned.includes(selItem.vKey);
 
   const gridHtml = DEALERSHIP_CATALOG.map(it=>{
     const active = (it.id === selItem.id);
-    const owned = (it.cost===0) || (state.unlockedDealerIds||[]).includes(it.id);
+    const owned = state.owned.includes(it.vKey);
     return `<div onclick="openDealershipModal('${it.id}')" style="cursor:pointer;background:linear-gradient(180deg,#1e293b,#0f172a);border:2px solid ${active?'#4ade80':'#334155'};border-radius:8px;padding:5px 6px;position:relative;user-select:none">
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:900">
         <span style="color:#cbd5e1">${it.flag}</span>
@@ -4032,7 +4210,7 @@ window.openDealershipModal = function(selId){
             ${specRow("Displacement", selItem.cc, "Drivetrain", selItem.drive)}
             ${specRow("Max Power", selItem.hp, "Max Torque", selItem.tq)}
             ${specRow("Dimensions", selItem.dim, "Weight", selItem.wt)}
-            ${specRow("Aspiration", selItem.asp, "Status", isOwned ? "✅ IN GARAGE" : "🔒 🪙" + selItem.cost + " OR 🧠")}
+            ${specRow("Aspiration", selItem.asp, "Status", isOwned ? "✅ IN GARAGE" : "Ready to drive")}
           </div>
 
           <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
@@ -4040,8 +4218,7 @@ window.openDealershipModal = function(selId){
               <button class="btn green" onclick="equipDealerCar('${selItem.id}', false)" style="width:100%;padding:10px;font-size:14px;background:#22c55e;color:#052e16">✅ SELECT IN GARAGE</button>
               <button class="btn gold" onclick="equipDealerCar('${selItem.id}', true)" style="width:100%;padding:10px;font-size:13.5px">🏙️ DRIVE NOW IN METRO CITY VIADUCT!</button>
             ` : `
-              <button class="btn green" onclick="unlockDealerCar('${selItem.id}', false)" style="width:100%;padding:11px;font-size:15px;background:#22c55e;color:#052e16;font-weight:900;letter-spacing:1px">UNLOCK (🪙${selItem.cost})</button>
-              <button class="btn sm" onclick="unlockDealerCar('${selItem.id}', true)" style="width:100%;padding:8px;background:#0284c7;color:#fff">🧠 UNLOCK FREE WITH 1 BRAIN BOOST!</button>
+              <button class="btn green" onclick="unlockDealerCar('${selItem.id}', false)" style="width:100%;padding:11px;font-size:15px;background:#22c55e;color:#052e16;font-weight:900;letter-spacing:1px">ADD TO GARAGE</button>
             `}
           </div>
         </div>
@@ -4067,25 +4244,16 @@ window.equipDealerCar = function(id, goCity){
   }
 };
 
-window.unlockDealerCar = function(id, useBrain){
+window.unlockDealerCar = function(id){
   const it = DEALERSHIP_CATALOG.find(x=>x.id===id);
   if(!it) return;
-  const finishUnlock = ()=>{
-    if(!state.unlockedDealerIds) state.unlockedDealerIds = [];
-    if(!state.unlockedDealerIds.includes(it.id)) state.unlockedDealerIds.push(it.id);
-    grantVehicle(it.vKey, {select:true});
-    cfg(it.vKey).paint = it.col;
-    save(); SFX.level(); confettiBurst();
-    toast(`🎉 UNLOCKED ${it.name} (PP ${it.pp})!`);
-    openDealershipModal(it.id);
-  };
-  if(useBrain || state.coins < it.cost){
-    closeModal();
-    openBrainBoostGate(`Unlock ${it.name} (PP ${it.pp})`, finishUnlock);
-  } else {
-    addCoins(-it.cost);
-    finishUnlock();
-  }
+  if(!state.unlockedDealerIds) state.unlockedDealerIds = [];
+  if(!state.unlockedDealerIds.includes(it.id)) state.unlockedDealerIds.push(it.id);
+  grantVehicle(it.vKey, {select:true});
+  cfg(it.vKey).paint = it.col;
+  save(); SFX.level();
+  toast(`🏎️ ${it.name} is in the garage`);
+  openDealershipModal(it.id);
 };
 
 function openCarShowModal(){
@@ -4109,17 +4277,14 @@ function openCarShowModal(){
 
 function selectEngine(k){
   const en=ENGINES[k], c=cfg(state.current);
-  if(state.level < en.level){ toast(`🔒 Reach level ${en.level} for the ${en.name}`); return; }
+  if(!en) return;
   if(!state.ownedEngines.includes(k)){
     if(state.coins < en.cost){
-      toast(`Need 🪙${en.cost} — solve this Brain Boost to earn coins!`);
-      openBrainBoostGate(`Earn Coins for ${en.name}`, null, "spell");
+      toast(`Need 🪙${en.cost} for the ${en.name}. Earn coins in Jobs or Drive.`);
       return;
     }
-    openBrainBoostGate(`Unlock & Install ${en.name} Engine`, ()=>{
-      addCoins(-en.cost); state.ownedEngines.push(k); c.engine=k; SFX.buy(); save(); render();
-      toast(`🔧 Installed the ${en.name}!`);
-    });
+    addCoins(-en.cost); state.ownedEngines.push(k); c.engine=k; SFX.buy(); save(); render();
+    toast(`🔧 Installed the ${en.name}!`);
     return;
   }
   c.engine=k; save(); render();
@@ -4128,36 +4293,24 @@ function selectEngine(k){
 function selectVehicle(k){
   const v=VEHICLES[k];
   if(!v) return;
-  if(state.owned.includes(k)){ grantVehicle(k, {select:true}); save(); render(); return; }
-  if(state.level < v.level){ toast(`🔒 Reach level ${v.level} to unlock the ${v.name}`); return; }
-  if(state.coins < v.cost){
-    toast(`Need 🪙${v.cost} — solve a Brain Boost to earn coins!`);
-    openBrainBoostGate(`Earn Coins for ${v.name}`, null, "spell");
-    return;
-  }
-  openBrainBoostGate(`Unlock ${v.emoji} ${v.name}`, ()=>{
-    addCoins(-v.cost);
-    grantVehicle(k, {select:true}); save(); SFX.buy();
-    toast(`🎉 Bought the ${v.name}!`); render();
-  });
+  grantVehicle(k, {select:true});
+  save();
+  render();
 }
 
 function togglePart(pk){
   const p=PARTS[pk], c=cfg(state.current);
-  if(state.level < p.level){ toast(`🔒 Reach level ${p.level} first`); return; }
+  if(!p) return;
   if(!state.ownedParts.includes(pk)){
     if(state.coins < p.cost){
-      toast(`Need 🪙${p.cost} for ${p.name} — do a quick Brain Boost!`);
-      openBrainBoostGate(`Earn Coins for ${p.name}`, null, "spell");
+      toast(`Need 🪙${p.cost} for ${p.name}. Earn coins in Jobs or Drive.`);
       return;
     }
-    openBrainBoostGate(`Bolt On ${p.emoji} ${p.name}`, ()=>{
-      addCoins(-p.cost); state.ownedParts.push(pk);
-      c.parts = c.parts||[];
-      if(!c.parts.includes(pk)) c.parts.push(pk);
-      SFX.buy(); save(); render();
-      toast(`🔩 Bolted on ${p.name}!`);
-    });
+    addCoins(-p.cost); state.ownedParts.push(pk);
+    c.parts = c.parts||[];
+    if(!c.parts.includes(pk)) c.parts.push(pk);
+    SFX.buy(); save(); render();
+    toast(`🔩 Bolted on ${p.name}!`);
     return;
   }
   c.parts = c.parts||[];
@@ -4187,7 +4340,7 @@ function jobsScreen(){
     </div>`;
   }).join("");
   return `<h2 class="title">💼 Jobs</h2>
-    <div class="sub">Do jobs to earn 🪙 coins and ⭐ XP. Level up to unlock new rides &amp; parts.</div>
+    <div class="sub">Do jobs to earn 🪙 coins and ⭐ XP. Every ride is already in the garage.</div>
     ${cards}`;
 }
 
@@ -4383,7 +4536,30 @@ $("#mute").addEventListener("click", ()=>{
   $("#mute").textContent = state.sound ? "🔊" : "🔇";
   if(state.sound) SFX.coin();
 });
-$("#brainbtn")?.addEventListener("click", ()=>{ SFX.tap(); openBrainBoostGate("Jax's Brain Boost Challenge", null); });
+function restartBuildWorldApp(){
+  const go = function(){
+    const url = new URL(location.href);
+    url.searchParams.set("fresh", Date.now().toString(36));
+    location.replace(url.toString());
+  };
+  const wipe = async function(){
+    try{
+      if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(function(r){ return r.unregister(); }));
+      }
+    }catch(e){}
+    try{
+      if(window.caches && caches.keys){
+        const keys = await caches.keys();
+        await Promise.all(keys.map(function(k){ return caches.delete(k); }));
+      }
+    }catch(e){}
+    go();
+  };
+  wipe();
+}
+$("#btn_restart")?.addEventListener("click", ()=>{ SFX.tap(); restartBuildWorldApp(); });
 $("#music").addEventListener("click", ()=>{
   state.music=!state.music; save();
   $("#music").textContent = state.music ? "🎵" : "🎶";
@@ -5172,382 +5348,6 @@ function stopBattle(){
   unbindBattleInput(); BATTLE=null;
 }
 
-/* ================= JAX'S 11-YEAR-OLD BRAIN BOOST ACADEMY ==================
-   Typed Spelling Builder (with 🔊 Speech Audio + letter-by-letter coaching),
-   Two-Sentence Memory & Typed Dictation, 5th/6th-Grade English Fix-It,
-   and Off-Road Garage Math! */
-
-const SPELL_BANK = [
-  {w:"suspension",  clue:"The springs and shocks that cushion a 4x4 truck over boulders.", sent:"The rock crawler's suspension flexed over the giant canyon ledge."},
-  {w:"differential",clue:"The axle gear box that locks both wheels together in deep mud.", sent:"Lock the front differential before climbing the slippery sandstone wall."},
-  {w:"traction",    clue:"The grip between your rubber tires and the dirt trail.", sent:"Airing down the tires to twelve PSI gave the truck way more traction."},
-  {w:"acceleration",clue:"How quickly a vehicle gains speed when you hit the throttle.", sent:"Installing the twin-turbo V8 engine doubled our acceleration."},
-  {w:"obstacle",    clue:"Something that blocks your path on a rocky mountain trail.", sent:"The fallen timber log was the toughest obstacle in Chapter Two."},
-  {w:"hydraulics",  clue:"Fluid-powered pistons used for heavy-duty steering and cranes.", sent:"The rock bouncer uses heavy hydraulics to steer its huge tires."},
-  {w:"endurance",   clue:"The ability to keep going through a long, grueling desert race.", sent:"Winning the Baja dune rally takes serious mechanical endurance."},
-  {w:"mechanic",    clue:"An expert who builds, repairs, and tunes engines and machines.", sent:"Every great off-road driver is also a smart garage mechanic."},
-  {w:"equipment",   clue:"The tools, winches, and gear bolted onto an expedition truck.", sent:"We packed our recovery equipment into the aluminum bed toolbox."},
-  {w:"environment", clue:"The natural world of forests, canyons, and rivers around us.", sent:"Tread lightly so we protect the mountain environment."},
-  {w:"definitely",  clue:"Without any doubt; for sure (watch the 'finite' in the middle!).", sent:"We are definitely going to need four-wheel drive in this mud bog."},
-  {w:"separate",    clue:"Detached or apart (remember: there is 'a rat' in sep-a-rate!).", sent:"Each wheel hub is a separate 3D node in our game engine."},
-  {w:"necessary",   clue:"Required or essential (one collar 'c', two sleeves 'ss').", sent:"A snorkel is necessary when driving through deep creek water."},
-  {w:"guarantee",   clue:"A firm promise that something will work as expected.", sent:"Locking both axles will guarantee that we climb out of the trench."},
-  {w:"camouflage",  clue:"A pattern that helps something blend into the forest or desert.", sent:"We painted the armored pickup in desert sand camouflage."}
-];
-
-const MEMORY_BANK = [
-  {
-    s1:"When a four-wheel-drive truck shifts into low range, the transfer case multiplies engine torque so the tires can crawl up steep canyon boulders without stalling.",
-    s2:"Lowering tire pressure to twelve pounds per square inch widens the rubber footprint and dramatically increases grip on slick sandstone.",
-    prompt:"Complete the two memorized facts by typing the two missing words:",
-    blankText:"The transfer case multiplies engine [1] on steep boulders, and lowering tire pressure to [2] PSI widens the rubber footprint.",
-    a1:"torque", a2:"twelve", a2_alt:"12"
-  },
-  {
-    s1:"A turbocharger uses hot exhaust gases to spin a turbine that forces extra compressed air into the engine's cylinders.",
-    s2:"With more oxygen inside each cylinder, the fuel burns with greater power and boosts the truck's horsepower up steep sand dunes.",
-    prompt:"Type the two key words from the sentences you just memorized:",
-    blankText:"A turbocharger uses hot [1] gases to spin a turbine, forcing extra oxygen into the cylinders to boost [2].",
-    a1:"exhaust", a2:"horsepower"
-  },
-  {
-    s1:"Coilover shocks combine a helical steel spring wrapped around a hydraulic shock absorber that controls how fast the suspension bounces.",
-    s2:"If your damping is set too low, the truck will bounce like a pogo stick after landing off a wooden stunt ramp.",
-    prompt:"Type the two missing words from the suspension sentences:",
-    blankText:"Coilovers wrap a steel [1] around a shock absorber, and low [2] makes the truck bounce after a jump.",
-    a1:"spring", a2:"damping"
-  },
-  {
-    s1:"An electric recovery winch spools heavy braided steel cable onto a drum mounted inside the front bull bar.",
-    s2:"When a mud truck sinks axle-deep in a swamp, hooking the winch cable to a sturdy pine tree pulls the chassis free.",
-    prompt:"Type the two missing words from the winch sentences:",
-    blankText:"A recovery winch spools braided steel [1] onto a drum, and hooking it to a sturdy [2] pulls the chassis free.",
-    a1:"cable", a2:"tree", a2_alt:"pine"
-  }
-];
-
-const ENGLISH_BANK = [
-  {
-    wrong:"Press the break pedal before you hit the canyon wall!",
-    question:"Spot the misspelled homophone in the sentence above! Which word fixes 'break' when talking about stopping a truck?",
-    answer:"brake",
-    hint:"'Break' means to smash into pieces. The part that stops a truck's wheels is spelled B-R-A-K-E."
-  },
-  {
-    wrong:"The mud boggers parked there trucks by the red barn.",
-    question:"Fix the highlighted homophone error: 'parked there trucks' — type the correct word that means 'belonging to them':",
-    answer:"their",
-    hint:"'There' is a place; 'They're' means they are; 'Their' (T-H-E-I-R) means belonging to them!"
-  },
-  {
-    wrong:"Make sure your lug nuts aren't to loose before the race.",
-    question:"In 'aren't to loose', 'to' is spelled wrong for meaning 'excessively / overly'. Type the correct spelling:",
-    answer:"too",
-    hint:"Use T-O-O (with two O's) when it means 'also' or 'excessively/very'!"
-  },
-  {
-    wrong:"The rock bouncer lost traction on it's rear axle.",
-    question:"Fix 'it's rear axle' — type the possessive form of 'it' (without an apostrophe):",
-    answer:"its",
-    hint:"'It's' with an apostrophe always means 'It is'. Possessive 'its' has NO apostrophe!"
-  },
-  {
-    wrong:"Your going to love driving the Viper Rock Bouncer in Chapter Three!",
-    question:"Fix the first word ('Your going') — type the contraction for 'You are':",
-    answer:"you're",
-    alt:"youre",
-    hint:"'Your' means belonging to you. 'You're' (You + are) is the contraction!"
-  },
-  {
-    wrong:"Heavy mud has a big affect on how fast your tires spin.",
-    question:"Noun vs. Verb: 'has a big affect' should use the NOUN meaning 'result'. Type the correct word starting with E:",
-    answer:"effect",
-    hint:"Almost always: Affect is the Action (verb), and Effect (E-F-F-E-C-T) is the End result (noun)!"
-  }
-];
-
-function genMathProblem(){
-  const roll = Math.floor(Math.random()*5);
-  if(roll===0){
-    const price = [120, 160, 200, 240, 320, 400][Math.floor(Math.random()*6)];
-    const pct   = [25, 50, 20, 10][Math.floor(Math.random()*4)];
-    const disc  = Math.round(price * (pct/100));
-    const finalP= price - disc;
-    return {
-      q: `A heavy-duty off-road part costs ${price} coins, and the Build Shop is running a ${pct}% OFF sale. What is the sale price after subtracting the ${pct}% discount?`,
-      ans: String(finalP),
-      hint: `${pct}% of ${price} is ${disc} coins. Now subtract: ${price} - ${disc} = ${finalP}!`
-    };
-  } else if(roll===1){
-    const mph = [35, 42, 45, 55, 60][Math.floor(Math.random()*5)];
-    const hrs = [3, 4, 5, 6][Math.floor(Math.random()*4)];
-    const dist = mph * hrs;
-    return {
-      q: `Your Baja Trophy Truck averages ${mph} miles per hour across the desert dunes for ${hrs} hours straight. How many total miles did you drive?`,
-      ans: String(dist),
-      hint: `Multiply speed × time: ${mph} × ${hrs} = ${dist} miles!`
-    };
-  } else if(roll===2){
-    const a = 12 + Math.floor(Math.random()*14);
-    const b = 4 + Math.floor(Math.random()*6);
-    const c = 15 + Math.floor(Math.random()*25);
-    const res = a * b + c;
-    return {
-      q: `Order of Operations (PEMDAS): Each trail gate awards ${a} coins. You clear ${b} gates and find a bonus crate worth ${c} coins. Solve: (${a} × ${b}) + ${c} = ?`,
-      ans: String(res),
-      hint: `First multiply ${a} × ${b} = ${a*b}, then add ${c} to get ${res}!`
-    };
-  } else if(roll===3){
-    const psiStart = 34;
-    const drop = [16, 18, 20, 22][Math.floor(Math.random()*4)];
-    const perTire = psiStart - drop;
-    const totalPsi = perTire * 4;
-    return {
-      q: `Each of your 4 tires starts at ${psiStart} PSI. You air down each tire by ${drop} PSI for rock crawling. What is the new PSI of ONE tire multiplied by all 4 tires?`,
-      ans: String(totalPsi),
-      hint: `One tire is ${psiStart} - ${drop} = ${perTire} PSI. Multiply by 4 tires: ${perTire} × 4 = ${totalPsi}!`
-    };
-  } else {
-    const boxes = [6, 7, 8, 9][Math.floor(Math.random()*4)];
-    const bolts = [14, 15, 16, 18][Math.floor(Math.random()*4)];
-    const tot = boxes * bolts;
-    return {
-      q: `Beadlock rims use ${bolts} titanium bolts per wheel. If you build ${boxes} off-road wheels in the shop, how many bolts do you need in total?`,
-      ans: String(tot),
-      hint: `Multiply ${boxes} × ${bolts}: (${boxes} × 10 = ${boxes*10}) + (${boxes} × ${bolts-10} = ${boxes*(bolts-10)}) = ${tot}!`
-    };
-  }
-}
-
-let BRAIN = null;
-window.getBrainTargetWord = () => BRAIN && BRAIN.spellItem ? BRAIN.spellItem.w : "";
-
-function speakText(txt){
-  try{
-    if("speechSynthesis" in window){
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(txt);
-      u.rate = 0.92; u.pitch = 1.0;
-      window.speechSynthesis.speak(u);
-    }
-  }catch(e){}
-}
-
-function diffMaskHtml(typed, target){
-  const t = (typed||"").trim().toLowerCase();
-  const w = target.toLowerCase();
-  let out = "";
-  for(let i=0;i<w.length;i++){
-    const ch = w[i];
-    if(i < t.length && t[i]===ch){
-      out += `<span style="color:#5bff9b;font-weight:900;border-bottom:2px solid #5bff9b;padding:0 2px">${ch.toUpperCase()}</span>`;
-    } else if(i===0 || i===w.length-1){
-      out += `<span style="color:#ffd14d;font-weight:900;border-bottom:2px dashed #ffd14d;padding:0 2px">${ch.toUpperCase()}</span>`;
-    } else {
-      out += `<span style="color:#ff8a8a;border-bottom:2px dashed #ff6b6b;padding:0 3px">_</span>`;
-    }
-  }
-  return `<div style="font-family:monospace;font-size:18px;letter-spacing:3px;margin:6px 0">${out}</div>`;
-}
-
-function openBrainBoostGate(actionLabel, onSuccess, forceMode){
-  const modes = ["spell","memory","english","math"];
-  const pickMode = forceMode || modes[(state.brainSolved||0) % modes.length];
-  BRAIN = {
-    actionLabel: actionLabel || "Garage Upgrade",
-    onSuccess: onSuccess,
-    mode: pickMode,
-    memStep: 1,
-    spellItem: SPELL_BANK[Math.floor(Math.random()*SPELL_BANK.length)],
-    memItem:   MEMORY_BANK[Math.floor(Math.random()*MEMORY_BANK.length)],
-    engItem:   ENGLISH_BANK[Math.floor(Math.random()*ENGLISH_BANK.length)],
-    mathItem:  genMathProblem(),
-    feedback:  ""
-  };
-  renderBrainModal();
-}
-
-function renderBrainModal(){
-  if(!BRAIN) return;
-  const m = BRAIN.mode;
-  const tabBtn = (k, label, emoji)=>`<button class="btn sm ${m===k?'green':'gray'}" onclick="switchBrainMode('${k}')" style="flex:1;padding:7px 8px;font-size:11.5px">${emoji} ${label}</button>`;
-
-  let bodyHtml = "";
-  if(m==="spell"){
-    const it = BRAIN.spellItem;
-    // Mask the target word in the context sentence so Jax hears it & spells it!
-    const maskedSent = it.sent.replace(new RegExp(it.w, "ig"), "_______");
-    bodyHtml = `
-      <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <b style="color:#5bff9b;font-size:13px">✍️ Type &amp; Spell the Off-Road Word (${it.w.length} letters)</b>
-          <button class="btn sm gold" onclick="speakBrainWord()" style="padding:5px 10px;font-size:12px">🔊 Hear Word</button>
-        </div>
-        <div style="font-size:13px;color:var(--ink);margin-bottom:6px"><b>Meaning:</b> ${it.clue}</div>
-        <div style="font-size:12.5px;color:var(--muted);font-style:italic">"${maskedSent}"</div>
-        <div style="margin-top:8px;font-size:12px;color:#ffd14d">First letter: <b>${it.w[0].toUpperCase()}...${it.w[it.w.length-1].toUpperCase()}</b> (${it.w.length} letters)</div>
-      </div>
-      <input id="brain_input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type the spelling here…"
-        style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--accent);background:#0c1330;color:#fff;font-size:17px;font-weight:900;text-align:center;letter-spacing:1.5px"/>
-    `;
-  } else if(m==="memory"){
-    const it = BRAIN.memItem;
-    if(BRAIN.memStep===1){
-      bodyHtml = `
-        <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <b style="color:#5b8cff;font-size:13px">🧠 Step 1: Read &amp; Memorize These 2 Sentences!</b>
-            <button class="btn sm gold" onclick="speakText(BRAIN.memItem.s1+' '+BRAIN.memItem.s2)" style="padding:5px 10px;font-size:12px">🔊 Read Aloud</button>
-          </div>
-          <p style="color:#fff;font-size:13.5px;line-height:1.45;margin:6px 0">1️⃣ ${it.s1}</p>
-          <p style="color:#ffd14d;font-size:13.5px;line-height:1.45;margin:6px 0">2️⃣ ${it.s2}</p>
-        </div>
-        <button class="btn green" onclick="BRAIN.memStep=2;BRAIN.feedback='';renderBrainModal()">✅ I've Got It Memorized — Quiz Me!</button>
-      `;
-    } else {
-      bodyHtml = `
-        <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <b style="color:#5b8cff;font-size:13px">🧠 Step 2: Type the 2 Missing Words!</b>
-            <button class="btn sm gray" onclick="BRAIN.memStep=1;renderBrainModal()" style="padding:4px 8px;font-size:11px">👀 Peek Again</button>
-          </div>
-          <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">${it.prompt}</div>
-          <div style="font-size:13.5px;color:#fff;line-height:1.45">${it.blankText.replace("[1]","<b style='color:#5bff9b'>[Word 1]</b>").replace("[2]","<b style='color:#ffd14d'>[Word 2]</b>")}</div>
-        </div>
-        <div class="row" style="gap:8px">
-          <input id="mem_in1" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type Word [1]…"
-            style="flex:1;padding:11px;border-radius:12px;border:2px solid #5bff9b;background:#0c1330;color:#fff;font-size:15px;font-weight:800;text-align:center"/>
-          <input id="mem_in2" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type Word [2]…"
-            style="flex:1;padding:11px;border-radius:12px;border:2px solid #ffd14d;background:#0c1330;color:#fff;font-size:15px;font-weight:800;text-align:center"/>
-        </div>
-      `;
-    }
-  } else if(m==="english"){
-    const it = BRAIN.engItem;
-    bodyHtml = `
-      <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-        <b style="color:#ff9f43;font-size:13px;display:block;margin-bottom:5px">📘 5th/6th-Grade English &amp; Spelling Fix-It</b>
-        <div style="background:#0c1330;padding:8px 10px;border-radius:8px;color:#ff8a8a;font-weight:800;font-size:13.5px;margin-bottom:6px">❌ "${it.wrong}"</div>
-        <div style="font-size:13px;color:#fff">${it.question}</div>
-      </div>
-      <input id="brain_input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type the corrected word…"
-        style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--accent);background:#0c1330;color:#fff;font-size:17px;font-weight:900;text-align:center"/>
-    `;
-  } else {
-    const it = BRAIN.mathItem;
-    bodyHtml = `
-      <div style="background:#121c42;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;margin:8px 0">
-        <b style="color:#ffd14d;font-size:13px;display:block;margin-bottom:5px">⚡ Off-Road Garage Math Challenge</b>
-        <div style="font-size:13.5px;color:#fff;line-height:1.45">${it.q}</div>
-      </div>
-      <input id="brain_input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type your numeric answer…"
-        style="width:100%;padding:12px;border-radius:12px;border:2px solid #ffd14d;background:#0c1330;color:#fff;font-size:18px;font-weight:900;text-align:center"/>
-    `;
-  }
-
-  const submitBtn = (m==="memory" && BRAIN.memStep===1) ? "" :
-    `<button class="btn green" id="brain_submit" onclick="checkBrainAnswer()" style="margin-top:10px">🚀 Check Answer &amp; Claim +🪙45 Bonus!</button>`;
-
-  showModal(`
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <span class="chip" style="background:#1f9e69;color:#fff;font-size:11.5px">🧠 Brain Boost · Streak 🔥${state.brainStreak||0}</span>
-      <span style="font-size:11.5px;color:var(--coin);font-weight:800">🎯 ${BRAIN.actionLabel}</span>
-    </div>
-    <div class="row" style="gap:5px;margin-top:10px">
-      ${tabBtn("spell","Spelling","✍️")}
-      ${tabBtn("memory","2-Sentences","🧠")}
-      ${tabBtn("english","English","📘")}
-      ${tabBtn("math","Math","⚡")}
-    </div>
-    ${bodyHtml}
-    <div id="brain_fb" style="margin-top:8px;font-size:12.5px;color:#ffd14d;min-height:18px">${BRAIN.feedback||""}</div>
-    ${submitBtn}
-    <button class="btn gray sm" style="margin-top:8px" onclick="closeModal()">Back to Garage</button>
-  `);
-
-  setTimeout(()=>{
-    const inp = $("#brain_input") || $("#mem_in1");
-    if(inp){
-      inp.focus();
-      inp.onkeydown = e=>{ if(e.key==="Enter") checkBrainAnswer(); };
-    }
-    const inp2 = $("#mem_in2");
-    if(inp2) inp2.onkeydown = e=>{ if(e.key==="Enter") checkBrainAnswer(); };
-    if(m==="spell") speakBrainWord();
-  }, 60);
-}
-
-window.switchBrainMode = function(k){
-  if(!BRAIN) return;
-  BRAIN.mode = k; BRAIN.memStep = 1; BRAIN.feedback = "";
-  renderBrainModal();
-};
-window.speakBrainWord = function(){
-  if(!BRAIN || !BRAIN.spellItem) return;
-  speakText(BRAIN.spellItem.w + ". " + BRAIN.spellItem.sent);
-};
-window.speakText = speakText;
-
-window.checkBrainAnswer = function(){
-  if(!BRAIN) return;
-  const m = BRAIN.mode;
-  let ok = false, coachHtml = "";
-
-  if(m==="spell"){
-    const val = ($("#brain_input")?.value||"").trim().toLowerCase();
-    const target = BRAIN.spellItem.w.toLowerCase();
-    if(val === target){ ok = true; }
-    else {
-      coachHtml = `<div>Almost! Check the green letters you nailed and fill in the rest:</div>` +
-                  diffMaskHtml(val, target) +
-                  `<div style="color:#bfe6ff;font-size:12px">Tip: Tap <b>🔊 Hear Word</b> or spell: <b>${target.toUpperCase()}</b></div>`;
-    }
-  } else if(m==="memory"){
-    const v1 = ($("#mem_in1")?.value||"").trim().toLowerCase();
-    const v2 = ($("#mem_in2")?.value||"").trim().toLowerCase();
-    const it = BRAIN.memItem;
-    const ok1 = (v1 === it.a1.toLowerCase());
-    const ok2 = (v2 === it.a2.toLowerCase() || (it.a2_alt && v2 === it.a2_alt.toLowerCase()));
-    if(ok1 && ok2){ ok = true; }
-    else {
-      coachHtml = `<div>Close! Word [1]: ${ok1?"✅":diffMaskHtml(v1, it.a1)} Word [2]: ${ok2?"✅":diffMaskHtml(v2, it.a2)}</div>
-                   <div style="color:#bfe6ff;font-size:12px">Hint: Word 1 is <b>${it.a1.toUpperCase()}</b> and Word 2 is <b>${it.a2.toUpperCase()}</b>!</div>`;
-    }
-  } else if(m==="english"){
-    const val = ($("#brain_input")?.value||"").trim().toLowerCase();
-    const it = BRAIN.engItem;
-    if(val === it.answer.toLowerCase() || (it.alt && val === it.alt.toLowerCase())){ ok = true; }
-    else {
-      coachHtml = `<div>${it.hint}</div>` + diffMaskHtml(val, it.answer);
-    }
-  } else {
-    const val = ($("#brain_input")?.value||"").trim().replace(/[^0-9.-]/g,"");
-    if(val === BRAIN.mathItem.ans){ ok = true; }
-    else {
-      coachHtml = `<div>💡 Coach Hint: ${BRAIN.mathItem.hint}</div>`;
-    }
-  }
-
-  if(ok){
-    state.brainStreak = (state.brainStreak||0) + 1;
-    state.brainSolved = (state.brainSolved||0) + 1;
-    const bonusCoins = 40 + Math.min(25, state.brainStreak * 5);
-    const bonusXp    = 25;
-    addCoins(bonusCoins); addXP(bonusXp);
-    confettiBurst(); SFX.level();
-    const cb = BRAIN.onSuccess;
-    closeModal();
-    if(typeof cb === "function") cb();
-    toast(`🧠 NAILED IT! +🪙${bonusCoins} · +⭐${bonusXp} XP (Streak 🔥${state.brainStreak})`);
-    save(); render();
-  } else {
-    SFX.tap();
-    BRAIN.feedback = coachHtml;
-    const fb = $("#brain_fb");
-    if(fb) fb.innerHTML = coachHtml;
-  }
-};
-
 /* ================= 3D OFF-ROAD OUTLAWS CHAPTERS (NO-BARRIERS OPEN GREENLAND + FULL TRACK + OLD-SCHOOL TOWN) =================
    - Zero Perimeter Barriers (Open Greenland Default)
    - Exact Barycentric Terrain Height (Zero Grass Sinking, Zero Hovering Markers)
@@ -6309,10 +6109,32 @@ function chapter3DScreen(){
         <canvas id="ch3d_minimap" width="144" height="92" style="border:2px solid rgba(255,255,255,0.85);border-radius:4px;background:rgba(15,23,42,0.82);box-shadow:0 4px 12px rgba(0,0,0,0.45)"></canvas>
         <div style="display:flex;gap:4px;align-items:center">
           <button id="btn_unstuck" title="Reset / Recover Vehicle" style="cursor:pointer;width:32px;height:28px;border-radius:5px;border:1px solid #94a3b8;background:rgba(15,23,42,0.88);color:#fff;font-size:14px;font-weight:900">🔄</button>
-          <button id="btn_cam" title="Switch Camera View" style="cursor:pointer;width:32px;height:28px;border-radius:5px;border:1px solid #94a3b8;background:rgba(15,23,42,0.88);color:#fff;font-size:14px">🎥</button>
+          <button id="btn_cam" title="Camera settings" style="cursor:pointer;height:28px;padding:0 8px;border-radius:5px;border:1px solid #ffd14d;background:rgba(15,23,42,0.92);color:#ffd14d;font-size:12px;font-weight:900">Cam</button>
           <button id="btn_xray" title="X-Ray Translucent Body & Internal Engine View" style="cursor:pointer;height:28px;padding:0 7px;border-radius:5px;border:1px solid #94a3b8;background:rgba(15,23,42,0.88);color:#e2e8f0;font-size:11px;font-weight:900">XRay</button>
           <button id="btn_jbeam" title="Node-Beam JBeam Physics Skeleton" style="cursor:pointer;height:28px;padding:0 7px;border-radius:5px;border:1px solid #4ade80;background:rgba(15,23,42,0.88);color:#4ade80;font-size:11px;font-weight:900">🟢 JBeam</button>
         </div>
+      </div>
+
+      <div id="cam_settings" style="display:none;flex-direction:column;gap:6px;background:rgba(9,15,36,.96);padding:8px;border-radius:12px;border:2px solid #ffd14d;pointer-events:auto;max-width:360px">
+        <b style="font-size:12px;color:#ffd14d">Camera</b>
+        <div style="display:flex;gap:4px;flex-wrap:wrap">
+          <button class="dchip" data-cam-preset="chase" style="cursor:pointer;font-size:11px;padding:4px 7px">Chase</button>
+          <button class="dchip" data-cam-preset="close" style="cursor:pointer;font-size:11px;padding:4px 7px">Close</button>
+          <button class="dchip" data-cam-preset="far" style="cursor:pointer;font-size:11px;padding:4px 7px">Far</button>
+          <button class="dchip" data-cam-preset="high" style="cursor:pointer;font-size:11px;padding:4px 7px">High</button>
+          <button class="dchip" data-cam-preset="hood" style="cursor:pointer;font-size:11px;padding:4px 7px">Hood</button>
+          <button class="dchip" data-cam-preset="bumper" style="cursor:pointer;font-size:11px;padding:4px 7px">Bumper</button>
+          <button class="dchip" data-cam-preset="side" style="cursor:pointer;font-size:11px;padding:4px 7px">Side</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <button class="dchip" data-cam-h="-0.5" style="cursor:pointer;min-width:36px">H−</button>
+          <button class="dchip" data-cam-h="0.5" style="cursor:pointer;min-width:36px">H+</button>
+          <button class="dchip" data-cam-d="-1" style="cursor:pointer;min-width:36px">D−</button>
+          <button class="dchip" data-cam-d="1" style="cursor:pointer;min-width:36px">D+</button>
+          <button class="dchip" data-cam-orbit="-0.45" style="cursor:pointer;min-width:36px">↺</button>
+          <button class="dchip" data-cam-orbit="0.45" style="cursor:pointer;min-width:36px">↻</button>
+        </div>
+        <div id="cam_readout" style="font-size:11px;color:#e2e8f0;font-weight:800">Chase</div>
       </div>
 
       <!-- TOGGLEABLE LIVE 3D MAP BUILDER BAR -->
@@ -6442,8 +6264,84 @@ function makeSignTexture(title, sub, bgHex, fgHex, borderHex){
   return tex;
 }
 
-function buildRivalTruck3D(name, bodyHex, trimHex, isBoss){
+function buildRivalTruck3D(name, bodyHex, trimHex, isBoss, raceType){
   const grp = new THREE.Group();
+  const type = (raceType && typeof isRaceCarType === "function" && isRaceCarType(raceType)) ? raceType : "gtr34";
+  const paint = "#" + (bodyHex >>> 0).toString(16).padStart(6, "0").slice(-6);
+  const ride = {
+    paint: paint,
+    wheel: isBoss ? "#f5d76e" : "#d5dbe3",
+    parts: [],
+    mudLevel: 0,
+    tireRadius: 0.90,
+    tireWidth: 1.05,
+    suspTravel: 0.06,
+    axleWidth: 0.02,
+    finish: "gloss",
+    rim: "sport",
+    _rivalLite: true,
+    _race18: true,
+    _hyperInit: true
+  };
+  if(typeof buildRaceCar3D === "function" && buildRaceCar3D(grp, type, ride)){
+    grp.traverse(function(o){ if(o.isMesh){ o.castShadow = false; o.receiveShadow = false; } });
+    const rig = grp.userData && grp.userData.rig;
+    const wheels = rig ? ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"].map(function(k){ return rig.nodes[k]; }).filter(Boolean) : [];
+    const spec = (typeof carSpec3D === "function") ? carSpec3D(type) : {len:4.3, wid:2.0};
+    const hpBg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.4), new THREE.MeshBasicMaterial({color:0x141829}));
+    hpBg.position.set(0, 1.72, 0); grp.add(hpBg);
+    const hpFg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 1.36), new THREE.MeshBasicMaterial({color:isBoss?0xffd14d:0x37c46a}));
+    hpFg.position.set(0, 1.72, 0); grp.add(hpFg);
+    let crown = null;
+    if(isBoss){
+      crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({color:0xffd14d, emissive:0xcc7a00, metalness:0.7, roughness:0.2}));
+      crown.position.set(0, 2.05, 0); grp.add(crown);
+    }
+    const glbSrc = (typeof CAR_MODELS !== "undefined" && CAR_MODELS[type]) ? CAR_MODELS[type] : "";
+    const mountRivalGlb = function(scene){
+      try{
+        const model = scene.clone(true);
+        model.traverse(function(o){
+          if(!o.isMesh) return;
+          o.castShadow = false; o.receiveShadow = false;
+        });
+        let box = new THREE.Box3().setFromObject(model);
+        let size = box.getSize(new THREE.Vector3());
+        if(!(size.x > 0.01 || size.z > 0.01)) return;
+        if(size.z > size.x * 1.1) model.rotation.y = Math.PI / 2;
+        box = new THREE.Box3().setFromObject(model);
+        size = box.getSize(new THREE.Vector3());
+        const fit = 4.6 / Math.max(size.x, 0.05);
+        model.scale.multiplyScalar(fit);
+        box = new THREE.Box3().setFromObject(model);
+        const mid = box.getCenter(new THREE.Vector3());
+        model.position.x -= mid.x;
+        model.position.z -= mid.z;
+        model.position.y -= box.min.y;
+        grp.children.slice().forEach(function(ch){
+          if(ch === hpBg || ch === hpFg || ch === crown) return;
+          grp.remove(ch);
+        });
+        grp.add(model);
+        grp.userData.glbReady = true;
+        grp.userData.wheels = [];
+      }catch(e){}
+    };
+    if(glbSrc){
+      if(typeof gltfCache !== "undefined" && gltfCache[glbSrc]) mountRivalGlb(gltfCache[glbSrc]);
+      else if(typeof THREE !== "undefined" && THREE.GLTFLoader){
+        if(!buildRivalTruck3D._loader){
+          buildRivalTruck3D._loader = new THREE.GLTFLoader();
+          if(typeof bindGltfDecoders === "function") bindGltfDecoders(buildRivalTruck3D._loader);
+        }
+        buildRivalTruck3D._loader.load(glbSrc, function(gltf){
+          if(typeof gltfCache !== "undefined") gltfCache[glbSrc] = gltf.scene;
+          mountRivalGlb(gltf.scene);
+        }, undefined, function(err){ console.warn("rival glb", type, err && (err.message || err)); });
+      }
+    }
+    return {grp, wheels, hpFg, crown, halfL:(spec.len||4.3)*0.5, halfW:(spec.wid||2.0)*0.5, raceType:type};
+  } else {
   const bMat = new THREE.MeshStandardMaterial({color:bodyHex, metalness:0.55, roughness:0.20});
   const tMat = new THREE.MeshStandardMaterial({color:trimHex, metalness:0.80, roughness:0.28});
   const dMat = new THREE.MeshStandardMaterial({color:0x141820, metalness:0.45, roughness:0.55});
@@ -6500,7 +6398,8 @@ function buildRivalTruck3D(name, bodyHex, trimHex, isBoss){
     crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshStandardMaterial({color:0xffd14d, emissive:0xcc7a00, metalness:0.9, roughness:0.1}));
     crown.position.set(0, 2.58, 0); grp.add(crown);
   }
-  return {grp, wheels, hpFg, crown};
+  return {grp, wheels, hpFg, crown, halfL:2.05, halfW:1.05, raceType:type};
+  }
 }
 
 function buildTowableTrailer3D(kind){
@@ -6543,11 +6442,45 @@ function buildTowableTrailer3D(kind){
       arm.position.set(-2.05, 0.92, z*1.12); grp.add(arm);
     });
   } else {
-    const rustMat = new THREE.MeshStandardMaterial({color:0x6e2b12, roughness:0.92, metalness:0.28});
-    const wBody = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.62, 1.75), rustMat);
-    wBody.position.set(-2.9, 1.05, 0); wBody.castShadow = true; grp.add(wBody);
-    const wCab = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.54, 1.55), rustMat);
-    wCab.position.set(-2.6, 1.58, 0); grp.add(wCab);
+    const wreck = new THREE.Group();
+    wreck.position.set(-2.9, 0.66, 0);
+    grp.add(wreck);
+    const src = "assets/models/jax_classic_70s_03.glb";
+    const placeWreck = function(scene){
+      const m = scene.clone(true);
+      m.traverse(function(o){
+        if(!o.isMesh || !o.material) return;
+        o.castShadow = true;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        const cloned = mats.map(function(mat){
+          const nm = mat.clone();
+          if(nm.color) nm.color.lerp(new THREE.Color(0x6e2b12), 0.62);
+          nm.roughness = Math.min(1, (nm.roughness || 0.4) + 0.4);
+          nm.metalness = Math.min(0.35, nm.metalness || 0.2);
+          return nm;
+        });
+        o.material = Array.isArray(o.material) ? cloned : cloned[0];
+      });
+      let box = new THREE.Box3().setFromObject(m);
+      let size = box.getSize(new THREE.Vector3());
+      if(size.z > size.x * 1.1) m.rotation.y = Math.PI / 2;
+      box = new THREE.Box3().setFromObject(m);
+      size = box.getSize(new THREE.Vector3());
+      m.scale.multiplyScalar(3.2 / Math.max(size.x, 0.05));
+      box = new THREE.Box3().setFromObject(m);
+      const mid = box.getCenter(new THREE.Vector3());
+      m.position.x -= mid.x;
+      m.position.z -= mid.z;
+      m.position.y -= box.min.y;
+      wreck.add(m);
+    };
+    if(typeof gltfCache !== "undefined" && gltfCache[src]) placeWreck(gltfCache[src]);
+    else if(typeof getGLTFLoader === "function"){
+      getGLTFLoader().load(src, function(gltf){
+        if(typeof gltfCache !== "undefined") gltfCache[src] = gltf.scene;
+        placeWreck(gltf.scene);
+      });
+    }
   }
 
   const wheels = [];
@@ -6584,11 +6517,7 @@ function toggleBuildWorldFullscreen(){
     if(!doc.fullscreenElement && !doc.webkitFullscreenElement){
       const req = el.requestFullscreen || el.webkitRequestFullscreen;
       if(req){
-        Promise.resolve(req.call(el)).then(()=>{
-          if(screen.orientation && screen.orientation.lock){
-            screen.orientation.lock("landscape").catch(()=>{});
-          }
-        }).catch(()=>{});
+        Promise.resolve(req.call(el)).catch(()=>{});
       }
     } else {
       const ex = doc.exitFullscreen || doc.webkitExitFullscreen;
@@ -6598,6 +6527,34 @@ function toggleBuildWorldFullscreen(){
   setTimeout(()=>{ resize3DChapterStage(); if(typeof showroomResize==="function") showroomResize(); }, 80);
 }
 
+const CAM_PRESETS = {
+  chase:  {dist:9.2, height:3.8, orbit:0.72, look:0.5, name:"Chase"},
+  close:  {dist:4.6, height:2.0, orbit:0, look:0.6, name:"Close"},
+  far:    {dist:16, height:6.4, orbit:0, look:1.4, name:"Far"},
+  high:   {dist:10, height:14, orbit:0.15, look:0, name:"High"},
+  hood:   {dist:0.35, height:1.45, orbit:0, look:8, name:"Hood"},
+  bumper: {dist:2.6, height:0.9, orbit:0, look:4, name:"Bumper"},
+  side:   {dist:8, height:2.4, orbit:1.57, look:0, name:"Side"}
+};
+function loadCamSettings(){
+  const fresh = ()=>{ const p = CAM_PRESETS.chase; return {preset:"chase", dist:p.dist, height:p.height, orbit:p.orbit, look:p.look}; };
+  try{
+    const s = JSON.parse(localStorage.getItem("bw_cam_v1") || "null");
+    if(!s || !Number.isFinite(+s.dist) || !Number.isFinite(+s.height)) return fresh();
+    if(s.preset==="chase" && s.orbit===0 && s.dist===8 && s.height===3.2) return fresh();
+    return {
+      preset: CAM_PRESETS[s.preset] ? s.preset : "custom",
+      dist: Math.max(0.3, Math.min(28, +s.dist)),
+      height: Math.max(0.4, Math.min(22, +s.height)),
+      orbit: Number.isFinite(+s.orbit) ? +s.orbit : 0,
+      look: Number.isFinite(+s.look) ? +s.look : 0.5
+    };
+  }catch(e){}
+  return fresh();
+}
+function saveCamSettings(cam){
+  try{ localStorage.setItem("bw_cam_v1", JSON.stringify(cam)); }catch(e){}
+}
 function start3DChapterMode(initialIdx, initialContract){
   if(typeof showroomUnmount==='function') showroomUnmount();
   stopDrive(); stopBattle(); stop3DChapterMode();
@@ -6607,7 +6564,7 @@ function start3DChapterMode(initialIdx, initialContract){
   const stage = $("#ch3dstage");
   const w = Math.max(1, window.innerWidth || stage.clientWidth || 320), h = Math.max(1, window.innerHeight || stage.clientHeight || 240);
 
-  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, logarithmicDepthBuffer:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
   renderer.setSize(w, h, false);
   renderer.shadowMap.enabled = true;
@@ -6618,7 +6575,7 @@ function start3DChapterMode(initialIdx, initialContract){
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x1b4d24, 0.00045);
-  const camera = new THREE.PerspectiveCamera(48, w/h, 0.1, 3500);
+  const camera = new THREE.PerspectiveCamera(48, w/h, 0.25, 2200);
   camera.position.set(-8.5, 3.8, 5.5);
 
   try{
@@ -6792,11 +6749,18 @@ const _MUD_COAT_COLOR = new THREE.Color(0x4a2c14);
 const _MUD_DARK_COLOR = new THREE.Color(0x361f0d);
 
 window.ensureTruckMudSystem = function(carHolder, rType){
-  if(!carHolder || carHolder.userData.mudClumpGroup) return;
-  const isLow = (isRaceCarType(rType)||rType==="supercar");
-  const yBase = isLow ? 0.36 : 0.72;
-
-  // 1. Save clean material states for live mud coating & car-wash scrubbing
+  if(!carHolder) return;
+  // The old blob clumps were parked at one truck's coordinates, so on other
+  // cars they floated in a ring around the body. Mud is a coat on the real paint.
+  if(carHolder.userData.mudClumpGroup){
+    carHolder.remove(carHolder.userData.mudClumpGroup);
+    carHolder.userData.mudClumpGroup = null;
+  }
+  (carHolder.userData.wheelMudRings || []).forEach(function(ring){
+    if(ring && ring.parent) ring.parent.remove(ring);
+  });
+  carHolder.userData.wheelMudRings = [];
+  if(carHolder.userData.mudPaintMats) return;
   const paintMats = [];
   carHolder.traverse(o=>{
     if(o.isMesh && o.parent !== carHolder.userData.jbeamGrp && o.parent !== carHolder.userData.xrayGrp){
@@ -6804,7 +6768,7 @@ window.ensureTruckMudSystem = function(carHolder, rType){
       arr.forEach(m=>{
         if(!m || !m.color || m.wireframe) return;
         const nm = m.name || "";
-        if(nm.includes("Window_Glass") || nm.includes("Emissive")) return;
+        if(nm.includes("Window_Glass") || nm.includes("Emissive") || nm.includes("Tire") || nm.includes("Rim")) return;
         if(!m._cleanColor){
           m._cleanColor = m.color.clone();
           m._cleanRough = (m.roughness !== undefined) ? m.roughness : 0.3;
@@ -6815,61 +6779,6 @@ window.ensureTruckMudSystem = function(carHolder, rType){
     }
   });
   carHolder.userData.mudPaintMats = paintMats;
-
-  // 2. Build 36 Sculpted 3D Mud Cake & Splatter Patches on Fenders, Doors, Bumpers, Hood & Tailgate!
-  const mudGrp = new THREE.Group();
-  const mudTex = (typeof makeRealisticTexture === "function") ? makeRealisticTexture("mud_bog", 2, 2) : null;
-  const wetMudMat  = new THREE.MeshStandardMaterial({map:mudTex, color:0x472a14, roughness:0.88, metalness:0.06});
-  const crustMudMat= new THREE.MeshStandardMaterial({map:mudTex, color:0x5c381c, roughness:0.94, metalness:0.03});
-  const clumpGeo   = new THREE.DodecahedronGeometry(0.18, 1);
-
-  const clumpSpecs = [
-    // Left & Right Rocker Panels & Lower Doors (12 clumps)
-    [-0.9, yBase-0.08, -0.96, 1.8, 0.7, 0.35], [-0.3, yBase-0.05, -0.97, 1.9, 0.8, 0.35], [0.35, yBase-0.06, -0.97, 1.8, 0.75, 0.35],
-    [-0.9, yBase-0.08,  0.96, 1.8, 0.7, 0.35], [-0.3, yBase-0.05,  0.97, 1.9, 0.8, 0.35], [0.35, yBase-0.06,  0.97, 1.8, 0.75, 0.35],
-    [-0.6, yBase+0.16, -0.96, 1.5, 0.65,0.28], [ 0.1, yBase+0.18, -0.96, 1.6, 0.65,0.28],
-    [-0.6, yBase+0.16,  0.96, 1.5, 0.65,0.28], [ 0.1, yBase+0.18,  0.96, 1.6, 0.65,0.28],
-    // Front & Rear Flared Wheel Arches (12 clumps)
-    [ 1.42, yBase+0.08, -0.98, 1.7, 0.85, 0.42], [ 1.12, yBase-0.04, -0.98, 1.5, 0.9, 0.40], [ 1.72, yBase-0.02, -0.96, 1.4, 0.8, 0.38],
-    [ 1.42, yBase+0.08,  0.98, 1.7, 0.85, 0.42], [ 1.12, yBase-0.04,  0.98, 1.5, 0.9, 0.40], [ 1.72, yBase-0.02,  0.96, 1.4, 0.8, 0.38],
-    [-1.42, yBase+0.08, -0.98, 1.7, 0.85, 0.42], [-1.12, yBase-0.04, -0.98, 1.5, 0.9, 0.40], [-1.72, yBase-0.02, -0.96, 1.4, 0.8, 0.38],
-    [-1.42, yBase+0.08,  0.98, 1.7, 0.85, 0.42], [-1.12, yBase-0.04,  0.98, 1.5, 0.9, 0.40], [-1.72, yBase-0.02,  0.96, 1.4, 0.8, 0.38],
-    // Front Bumper, Grille & Hood Splatter (8 clumps)
-    [ 2.18, yBase-0.06, -0.55, 0.5, 0.75, 1.6], [ 2.19, yBase-0.04,  0.0,  0.5, 0.8, 1.8], [ 2.18, yBase-0.06,  0.55, 0.5, 0.75, 1.6],
-    [ 1.65, yBase+0.34, -0.38, 1.6, 0.25, 1.4], [ 1.45, yBase+0.36,  0.28, 1.8, 0.25, 1.5], [ 1.18, yBase+0.38, -0.15, 1.5, 0.22, 1.3],
-    // Rear Bumper & Tailgate Mud Cake (6 clumps)
-    [-2.14, yBase-0.04, -0.58, 0.45, 0.8, 1.5], [-2.15, yBase+0.05,  0.0,  0.45, 0.9, 1.9], [-2.14, yBase-0.04,  0.58, 0.45, 0.8, 1.5],
-    [-2.12, yBase+0.24, -0.42, 0.38, 0.7, 1.4], [-2.12, yBase+0.24,  0.42, 0.38, 0.7, 1.4]
-  ];
-
-  clumpSpecs.forEach((cs, idx)=>{
-    const cm = new THREE.Mesh(clumpGeo, (idx%2===0) ? wetMudMat : crustMudMat);
-    cm.position.set(cs[0], cs[1], cs[2]);
-    cm.userData.baseScale = [cs[3], cs[4], cs[5]];
-    cm.userData.threshold = (idx / clumpSpecs.length) * 0.65;
-    cm.scale.set(0.001, 0.001, 0.001);
-    cm.visible = false;
-    mudGrp.add(cm);
-  });
-
-  // Also attach Mud Tread Caking Rings onto the 4 Wheel nodes if rigged
-  const rig = carHolder.userData && carHolder.userData.rig;
-  const wheelMudRings = [];
-  if(rig && rig.nodes){
-    ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"].forEach(wk=>{
-      const wn = rig.nodes[wk];
-      if(wn){
-        const ring = new THREE.Mesh(new THREE.TorusGeometry((wn.userData.mudRingR||0.46), (wn.userData.mudRingR?0.07:0.095), 8, 20), wetMudMat);
-        ring.visible = false;
-        wn.add(ring);
-        wheelMudRings.push(ring);
-      }
-    });
-  }
-
-  carHolder.add(mudGrp);
-  carHolder.userData.mudClumpGroup = mudGrp;
-  carHolder.userData.wheelMudRings = wheelMudRings;
 }
 
 window.updateTruckVisualMud = function(carHolder, mudLevel){
@@ -6894,59 +6803,55 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     m.needsUpdate = true;
   });
 
-  const mudGrp = carHolder.userData.mudClumpGroup;
-  if(mudGrp){
-    mudGrp.children.forEach(cm=>{
-      if(mLvl <= cm.userData.threshold + 0.02){
-        cm.visible = false;
-      } else {
-        cm.visible = true;
-        const grow = Math.min(1.0, (mLvl - cm.userData.threshold) / 0.35);
-        const bs = cm.userData.baseScale;
-        cm.scale.set(bs[0]*grow, bs[1]*grow, bs[2]*grow);
-      }
-    });
+  if(carHolder.userData.mudClumpGroup){
+    carHolder.remove(carHolder.userData.mudClumpGroup);
+    carHolder.userData.mudClumpGroup = null;
   }
-
-  const wRings = carHolder.userData.wheelMudRings || [];
-  wRings.forEach(wr=>{
-    wr.visible = (mLvl > 0.05);
-    const sc = 0.85 + mLvl * 0.25;
-    wr.scale.set(sc, sc, sc + mLvl * 0.3);
-  });
 }
 
   const mountActiveRig = (rType)=>{
     if(!isKnownVehicle(rType)) rType = ownedVehicleKeys()[0] || "crawler";
-    while(carHolder.children.length) carHolder.remove(carHolder.children[0]);
-    carHolder.userData.jbeamGrp = null;
-    carHolder.userData.xrayGrp = null;
-    carHolder.userData.mudClumpGroup = null;
-    carHolder.userData.mudPaintMats = null;
     const rc = Object.assign({}, cfg(rType));
     if(CH3D){ CH3D.vType = rType; CH3D.vCfg = rc; }
+    const clearRig = ()=>{
+      while(carHolder.children.length) carHolder.remove(carHolder.children[0]);
+      carHolder.userData.modelKind = "";
+      carHolder.userData.jbeamGrp = null;
+      carHolder.userData.xrayGrp = null;
+      carHolder.userData.mudClumpGroup = null;
+      carHolder.userData.mudPaintMats = null;
+    };
     const finishMount = ()=>{
       buildXRayAndJBeamOverlays(carHolder, rType);
       applyXRayAndJBeamState();
       ensureTruckMudSystem(carHolder, rType);
       updateTruckVisualMud(carHolder, rc.mudLevel || 0);
     };
-    if(isRaceCarType(rType)){
-      buildRaceCar3D(carHolder, rType, rc);
+    const showNow = ()=>{
+      clearRig();
+      if(CAR_MODELS[rType] && gltfCache[CAR_MODELS[rType]]) placeModel(carHolder, rType, rc, gltfCache[CAR_MODELS[rType]]);
+      else if(isRaceCarType(rType)){ buildRaceCar3D(carHolder, rType, rc); carHolder.userData.modelKind = "procedural"; }
+      else { buildProceduralCar(carHolder, rType, rc); carHolder.userData.modelKind = "procedural"; }
+      carHolder.userData.shownType = rType;
       finishMount();
-    } else if(CAR_MODELS[rType] && window.THREE && THREE.GLTFLoader){
-      if(gltfCache[CAR_MODELS[rType]]){
-        placeModel(carHolder, rType, rc, gltfCache[CAR_MODELS[rType]]);
-        finishMount();
-      } else {
-        loadCarModel(carHolder, rType, rc, CAR_MODELS[rType]);
-        setTimeout(finishMount, 180);
-      }
-    } else {
-      buildProceduralCar(carHolder, rType, rc);
-      finishMount();
+    };
+    const url = CAR_MODELS[rType];
+    if(url && window.THREE && THREE.GLTFLoader && !gltfCache[url]){
+      getGLTFLoader().load(url, function(gltf){
+        gltfCache[url] = gltf.scene;
+        if(CH3D && CH3D.vType !== rType) return;
+        showNow();
+      }, undefined, function(){
+        if(CH3D && CH3D.vType !== rType) return;
+        showNow();
+      });
+      return;
     }
+    showNow();
   };
+  try{
+    if(getGLTFLoader._ktx2){ getGLTFLoader._ktx2.detectSupport(renderer); getGLTFLoader._ktxReady = true; }
+  }catch(e){}
   mountActiveRig(vType);
 
   CH3D = {
@@ -6954,7 +6859,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     renderer, scene, camera, envGroup, parkGroup, carHolder, arrowGrp, winchLine, vType, vCfg,
     chIdx: initialIdx || 0,
     x: 0, z: 0, y: 0.2, vy: 0, mudSink: 0, airborne: false, jumpStartPos: null, bestAirFt: 0,
-    heading: 0, speed: 0, steer: 0, wheelSpin: 0, camMode: 0, camZoom: 1.0, shakeTime: 0,
+    heading: 0, velHeading: 0, drifting: false, speed: 0, steer: 0, wheelSpin: 0, camMode: 0, camZoom: 1.0, cam: loadCamSettings(), shakeTime: 0,
     pitch: 0, roll: 0, coins: 0, wrecksCount: 0, trackIdx: 1, lapsDone: 0,
     fourWD: true, lowGear: false, diffLock: false, winchActive: false, xrayOn: false, jbeamOn: false, slowMo: false, engineRunning: true,
     anchorPos: new THREE.Vector3(12.5, 1.4, 8.8),
@@ -7036,18 +6941,40 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
 
   const addCrushCarRow = (x, z, rotY)=>{
     const mode = CHAPTERS_3D[CH3D.chIdx].mode;
-    const cols = [0x9e1b1b, 0x164e8f, 0xb87714, 0x1e5c26];
+    const srcs = [
+      "assets/models/tevy/hatchback-lod0.glb",
+      "assets/models/tevy/muscle-car-lod0.glb",
+      "assets/models/tevy/supercar-lod0.glb"
+    ];
     for(let i=-1;i<=1;i++){
-      const cMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.75, 0.85, 3.4),
-        new THREE.MeshStandardMaterial({color:cols[(i+1)%cols.length], roughness:0.42, metalness:0.55})
-      );
+      const cMesh = new THREE.Group();
       const cx = x + i*2.05*Math.cos(rotY), cz = z - i*2.05*Math.sin(rotY);
       const cy = getExactTerrainHeight(mode, cx, cz);
-      cMesh.position.set(cx, cy + 0.40, cz);
+      cMesh.position.set(cx, cy, cz);
       cMesh.rotation.y = rotY;
-      cMesh.castShadow = true; cMesh.receiveShadow = true;
       parkGroup.add(cMesh);
+      const src = srcs[i+1];
+      const placeCrush = function(scene){
+        const m = scene.clone(true);
+        m.traverse(function(o){ if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+        let box = new THREE.Box3().setFromObject(m);
+        let size = box.getSize(new THREE.Vector3());
+        if(size.z > size.x * 1.1) m.rotation.y = Math.PI / 2;
+        box = new THREE.Box3().setFromObject(m);
+        size = box.getSize(new THREE.Vector3());
+        m.scale.multiplyScalar(3.2 / Math.max(size.x, 0.05));
+        box = new THREE.Box3().setFromObject(m);
+        const mid = box.getCenter(new THREE.Vector3());
+        m.position.x -= mid.x; m.position.z -= mid.z; m.position.y -= box.min.y;
+        cMesh.add(m);
+      };
+      if(typeof gltfCache !== "undefined" && gltfCache[src]) placeCrush(gltfCache[src]);
+      else if(typeof getGLTFLoader === "function"){
+        getGLTFLoader().load(src, function(gltf){
+          if(typeof gltfCache !== "undefined") gltfCache[src] = gltf.scene;
+          placeCrush(gltf.scene);
+        });
+      }
       cMesh.updateMatrixWorld(true);
       CH3D.rideableMeshes.push(cMesh);
       const cObj = {
@@ -7149,7 +7076,6 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       post.position.set(px, py + 0.48, pz);
       post.castShadow = true;
       parkGroup.add(post);
-      CH3D.obstacleColliders.push({x:px, z:pz, r:0.42, label:"🚧 Fence Post"});
       if(i < steps){
         const nx = x1 + dx*((i+0.5)/steps), nz = z1 + dz*((i+0.5)/steps);
         const ny = getExactTerrainHeight(mode, nx, nz);
@@ -7160,15 +7086,14 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
           rail.castShadow = true;
           parkGroup.add(rail);
         });
-        CH3D.obstacleColliders.push({x:nx, z:nz, r:0.55, label:"🚧 Wooden Fence"});
       }
     }
-    // Continuous solid BoxCollider along the entire fence line so no car can ever slip between posts!
+    // Thin box that matches the rails. A fat radius here was hitting cars that were only beside the fence.
     CH3D.boxColliders.push({
       cx: (x1 + x2) * 0.5,
       cz: (z1 + z2) * 0.5,
-      hx: len * 0.5 + 0.25,
-      hz: 0.42,
+      hx: len * 0.5 + 0.12,
+      hz: 0.16,
       cos: Math.cos(ang),
       sin: Math.sin(ang),
       label: "🚧 Wooden Ranch Fence"
@@ -7702,7 +7627,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(wid, len), mat);
       pl.rotation.x = -Math.PI/2;
       if(alongX) pl.rotation.z = -Math.PI/2;
-      pl.position.set((r[0]+r[1])/2, y0 + (alongX ? 0.006 : 0), (r[2]+r[3])/2);
+      pl.position.set((r[0]+r[1])/2, y0 + (alongX ? 0.02 : 0.055), (r[2]+r[3])/2);
       pl.receiveShadow = true;
       parkGroup.add(pl);
     });
@@ -7738,9 +7663,9 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const walkMat = new THREE.MeshStandardMaterial({map:_v20Tex("asphalt_plate"), vertexColors:true, color:0xffffff, roughness:0.85, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2});
     // block pads (plaza paving) + 2.6m sidewalks
     { const pad = _v20Hex(0x6b7280), boxes = [];
-      swCells.forEach(c=>boxes.push({x0:c[0], x1:c[1], z0:c[2], z1:c[3], y0:-0.05, y1:0.035, col:pad, plain:true}));
+      swCells.forEach(c=>boxes.push({x0:c[0], x1:c[1], z0:c[2], z1:c[3], y0:-0.05, y1:0.09, col:pad, plain:true}));
       const m = new THREE.Mesh(_v20Merged(boxes, 4, 4), walkMat); m.receiveShadow = true; parkGroup.add(m); }
-    _v20Sidewalks(swCells, 2.6, 0.065, 0xc7cbd1, walkMat);
+    _v20Sidewalks(swCells, 2.6, 0.12, 0xc7cbd1, walkMat);
     stats.cells = swCells.length;
 
     const pal = [0x9b4a3a,0xb08968,0x8d99ae,0x6c757d,0xd4c4a8,0x7a9cc6,0x5e81ac,0xc9b79c,0xa3b18a,0xe9d8a6,0x9c6644,0x84a59d,0xbfc0c0,0x6d597a,0xe5989b,0x52796f];
@@ -7827,7 +7752,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
         [[-11, 11], [38, 50], [-50, -38]].forEach(zr=>{
           {
             [xr[0]-2.6, xr[1]+0.4].forEach(sx=>{
-              for(let z=zr[0]+0.8; z<zr[1]-0.8; z+=1.6) cw.push({x0:sx, x1:sx+2.2, z0:z, z1:z+0.8, y0:0.0, y1:0.045, col:wc, plain:true});
+              for(let z=zr[0]+0.8; z<zr[1]-0.8; z+=1.6) cw.push({x0:sx, x1:sx+2.2, z0:z, z1:z+0.8, y0:0.08, y1:0.11, col:wc, plain:true});
             });
           }
         });
@@ -8023,7 +7948,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
   // Push a truck centre out of every solid collider (same padding as the player truck). Returns true if it touched.
   const _rivalResolve = (rv)=>{
     let touched = false;
-    const tR = 1.35;
+    const tR = 0.72;
     for(const ob of CH3D.obstacleColliders){
       const dx = rv.x - ob.x, dz = rv.z - ob.z, d = Math.hypot(dx, dz), minD = tR + ob.r;
       if(d < minD){
@@ -8034,7 +7959,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     for(const bc of CH3D.boxColliders){
       const dx = rv.x - bc.cx, dz = rv.z - bc.cz;
       const lx = dx*bc.cos - dz*bc.sin, lz = dx*bc.sin + dz*bc.cos;
-      const padX = bc.hx + 1.3, padZ = bc.hz + 1.3;
+      const padX = bc.hx + 0.55, padZ = bc.hz + 0.55;
       if(Math.abs(lx) < padX && Math.abs(lz) < padZ){
         let nlx = lx, nlz = lz;
         if(padX - Math.abs(lx) < padZ - Math.abs(lz)) nlx = (lx >= 0 ? padX + 0.05 : -padX - 0.05);
@@ -8054,7 +7979,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     for(const o of CH3D.rivals){
       if(o === rv || o.wrecked) continue;
       const dx = rv.x - o.x, dz = rv.z - o.z, d = Math.hypot(dx, dz);
-      if(d < 3.0 && d > 0.001){ rv.x = o.x + dx/d*3.02; rv.z = o.z + dz/d*3.02; }
+      if(d < 2.15 && d > 0.001){ rv.x = o.x + dx/d*2.2; rv.z = o.z + dz/d*2.2; touched = true; }
     }
     return touched;
   };
@@ -8065,8 +7990,14 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       const x = q.x + q.nx*rv.lane, z = q.z + q.nz*rv.lane;
       if(_rivalBlocked(rv, x, z, 2.2) || _rivalOthers(rv, x, z, 6.0)) continue;
       rv.x = x; rv.z = z; rv.pIdx = i; rv.heading = Math.atan2(-q.tz, q.tx);
-      rv.vel = 0; rv.y = undefined; rv.revT = 0; rv.stuckT = 0; rv.unstuck = 0; rv.respawns++;
+      rv.vel = Math.max(4, rv.baseSpeed * 0.45);
+      rv.pitch = 0; rv.roll = 0;
+      const gy = getExactTerrainHeight(CHAPTERS_3D[CH3D.chIdx].mode, x, z);
+      rv.y = sampleWheelHeight3D(CHAPTERS_3D[CH3D.chIdx].mode, x, z, gy + 4, true);
+      if(!Number.isFinite(rv.y)) rv.y = gy;
+      rv.revT = 0; rv.stuckT = 0; rv.unstuck = 0; rv.respawns++;
       rv.chkX = x; rv.chkZ = z;
+      if(rv.grp) rv.grp.position.set(rv.x, rv.y, rv.z);
       return;
     }
   };
@@ -8139,20 +8070,36 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     if(_rivalResolve(rv)){ rv.vel *= 0.6; rv.touches++; }
     rv.speed = Math.abs(rv.vel);
 
-    // 4) Ride the REAL ground: same terrain + dirt-road ribbon + ramps + viaduct sampler as the player, 4 wheels + centre
+    // 4) Stay on the road. Sample from above so a low reading cannot pull the bot through the mesh.
     const cH = Math.cos(rv.heading), sH = Math.sin(rv.heading);
-    const refY = (rv.y === undefined || isNaN(rv.y)) ? getExactTerrainHeight(mode, rv.x, rv.z) : rv.y;
-    const S = (ax, az)=>sampleWheelHeight3D(mode, rv.x + ax*cH + az*sH, rv.z - ax*sH + az*cH, refY, true);
-    const hFL = S(1.45, -0.95), hFR = S(1.45, 0.95), hRL = S(-1.45, -0.95), hRR = S(-1.45, 0.95), hC = S(0, 0);
-    rv.y = Math.max((hFL + hFR + hRL + hRR) * 0.25, hC - 0.02);
-    rv.groundC = hC;
+    const roadY = getExactTerrainHeight(mode, rv.x, rv.z);
+    const probe = (Number.isFinite(rv.y) ? Math.max(rv.y, roadY) : roadY) + 6;
+    const S = (ax, az)=>sampleWheelHeight3D(mode, rv.x + ax*cH + az*sH, rv.z - ax*sH + az*cH, probe, true);
+    const hFL = S(1.2, -0.7), hFR = S(1.2, 0.7), hRL = S(-1.2, -0.7), hRR = S(-1.2, 0.7), hC = S(0, 0);
+    const hs = [hFL, hFR, hRL, hRR, hC].filter(function(v){ return Number.isFinite(v); }).sort(function(a,b){ return a-b; });
+    const mid = hs.length ? hs[Math.floor(hs.length/2)] : roadY;
+    let nextY = Math.max(mid, Number.isFinite(hC) ? hC - 0.05 : roadY, roadY - 0.15);
+    if(!Number.isFinite(nextY)) nextY = roadY;
+    if(Number.isFinite(rv.y) && nextY < rv.y - 2.2){
+      _rivalRespawn(rv);
+      return;
+    }
+    rv.y = nextY;
+    rv.groundC = Number.isFinite(hC) ? hC : nextY;
     const kk = Math.min(1, dt*8);
-    rv.pitch += (Math.atan2((hFL + hFR) - (hRL + hRR), 2*2.9) - rv.pitch) * kk;
-    rv.roll  += (-Math.atan2((hFR + hRR) - (hFL + hRL), 2*1.9) - rv.roll) * kk;
+    const pitchT = Math.atan2((hFL + hFR) - (hRL + hRR), 2*2.4);
+    const rollT = -Math.atan2((hFR + hRR) - (hFL + hRL), 2*1.4);
+    rv.pitch += (Math.max(-0.28, Math.min(0.28, pitchT)) - rv.pitch) * kk;
+    rv.roll  += (Math.max(-0.32, Math.min(0.32, rollT)) - rv.roll) * kk;
+    const laneQ = P[rv.pIdx];
+    if(laneQ){
+      const off = Math.hypot(rv.x - (laneQ.x + laneQ.nx*rv.lane), rv.z - (laneQ.z + laneQ.nz*rv.lane));
+      if(off > 14){ _rivalRespawn(rv); return; }
+    }
     rv.grp.position.set(rv.x, rv.y, rv.z);
     rv.grp.rotation.order = "YZX";
     rv.grp.rotation.set(rv.roll, rv.heading, rv.pitch);
-    rv.wheels.forEach(w=>{ w.rotation.z -= rv.vel * 1.8 * dt; });
+    if(rv.wheels) rv.wheels.forEach(w=>{ if(w) w.rotation.z -= rv.vel * 1.8 * dt; });
 
     // 5) Stuck detection: ~2s barely moving -> reverse & steer around; still stuck -> respawn on the nearest road point ahead
     rv.chkT += dt;
@@ -8164,10 +8111,10 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       }
       rv.chkX = rv.x; rv.chkZ = rv.z; rv.chkT = 0;
     }
-    if(rv.stuckT >= 2.0){
-      rv.stuckT = 0; rv.unstuck++;
-      if(rv.unstuck >= 3) _rivalRespawn(rv);
-      else rv.revT = 1.2;
+    if(rv.stuckT >= 1.4 || rv.touches >= 10){
+      rv.stuckT = 0; rv.touches = 0; rv.unstuck++;
+      if(rv.unstuck >= 2) _rivalRespawn(rv);
+      else { rv.revT = 0.7; rv.heading += (rv.unstuck % 2 ? 0.9 : -0.9); }
     }
   };
   window.updateRivalAI3D = updateRivalAI3D;  // used by the global step3DChapterFrame loop
@@ -8207,7 +8154,8 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const mZonesForCol = getMudZonesForMode(mode);
     for(let i=0;i<pos.count;i++){
       const vx = pos.getX(i), vz = pos.getZ(i);
-      const hy = evalChapterTerrainY(mode, vx, vz);
+      let hy = evalChapterTerrainY(mode, vx, vz);
+      if(mode === "nightcity" && Math.abs(vx) < 250 && Math.abs(vz) < 200) hy = -0.55;
       pos.setY(i, hy);
       const shade = Math.max(0.74, Math.min(1.14, 0.90 + 0.14*Math.sin(vx*0.08)*Math.cos(vz*0.08) + Math.min(0.18, hy*0.03)));
       let rC = shade * 0.78, gC = shade * 0.96, bC = shade * 0.74;
@@ -8428,13 +8376,13 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     // 7. Spawn 3 LIVE AI RIVAL TRUCKS Roaming the Track Loop!
     // v19: rivals follow THIS chapter's road (dense spline LUT), each in its own lane, spaced around the loop
     const rivalSpecs = [
-      {name:"👑 BOSS: Redneck Rammer", col:0xb81414, trim:0xffd14d, isBoss:true,  speed:12.2, startFrac:0.06},
-      {name:"💀 Swamp Reaper 4x4",     col:0x1b7a34, trim:0x1b2028, isBoss:false, speed:10.6, startFrac:0.39},
-      {name:"⚡ Baja Bandit V8",       col:0x0f5cad, trim:0xff8c1a, isBoss:false, speed:11.4, startFrac:0.72}
+      {name:"Redneck Rammer", col:0xb81414, trim:0xffd14d, isBoss:true,  speed:12.2, startFrac:0.06, race:"m40"},
+      {name:"Swamp Reaper",   col:0x1b7a34, trim:0x1b2028, isBoss:false, speed:10.6, startFrac:0.39, race:"gtr34"},
+      {name:"Baja Bandit",    col:0x0f5cad, trim:0xff8c1a, isBoss:false, speed:11.4, startFrac:0.72, race:"viper99"}
     ];
     const rLanes = (LAY && LAY.lanes) || [0, -2.6, 2.6];
     rivalSpecs.forEach((rs, ri)=>{
-      const rMod = buildRivalTruck3D(rs.name, rs.col, rs.trim, rs.isBoss);
+      const rMod = buildRivalTruck3D(rs.name, rs.col, rs.trim, rs.isBoss, rs.race);
       const nL = _TRACK_LUT.length;
       const pi = Math.floor(rs.startFrac * nL) % nL;
       const lp = _TRACK_LUT[pi], lane = rLanes[ri % rLanes.length];
@@ -8447,6 +8395,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       parkGroup.add(rMod.grp);
       CH3D.rivals.push({
         name:rs.name, isBoss:rs.isBoss, grp:rMod.grp, wheels:rMod.wheels, hpFg:rMod.hpFg, crown:rMod.crown,
+        halfL:rMod.halfL||2.1, halfW:rMod.halfW||1.0, raceType:rMod.raceType||rs.race,
         x:sx, y:sy, z:sz, heading:hd, speed:0, baseSpeed:rs.speed, vel:0,
         wps:TRACK_CONTROL_PTS, wpIdx:0, pIdx:pi, lane, pitch:0, roll:0,
         stuckT:0, chkT:0, chkX:sx, chkZ:sz, revT:0, unstuck:0, goodT:0, respawns:0, touches:0, lapDist:0,
@@ -8505,7 +8454,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const mode = CHAPTERS_3D[CH3D.chIdx].mode;
     CH3D.obstacleColliders = CH3D.obstacleColliders.filter(o=>!o.raceGate);
     const RP = _TRACK_LUT, rpN = RP.length, p0 = RP[0], h0 = Math.atan2(-p0.tz, p0.tx);
-    CH3D.x = p0.x + p0.nx*2.0; CH3D.z = p0.z + p0.nz*2.0; CH3D.heading = h0; CH3D.speed = 0;
+    CH3D.x = p0.x + p0.nx*2.0; CH3D.z = p0.z + p0.nz*2.0; CH3D.heading = h0; CH3D.velHeading = h0; CH3D.speed = 0;
     CH3D.y = getExactTerrainHeight(mode, CH3D.x, CH3D.z);
     boss.wrecked = false; boss.hp = 100; boss.heading = h0; boss.vel = 0; boss.baseSpeed = 12.6; boss.speed = 0;
     boss.x = p0.x - p0.nx*2.2 + p0.tx*2.2; boss.z = p0.z - p0.nz*2.2 + p0.tz*2.2; boss.pIdx = 0; boss.lane = -2.2;
@@ -8610,7 +8559,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     CH3D.chIdx = idx;
     setActiveChapterLayout(ch.mode);
     CH3D.x = 0; CH3D.z = 0; CH3D.y = getExactTerrainHeight(ch.mode, 0, 0);
-    CH3D.vy = 0; CH3D.mudSink = 0; CH3D.airborne = false; CH3D.heading = 0; CH3D.speed = 0; CH3D.winchActive = false;
+    CH3D.vy = 0; CH3D.mudSink = 0; CH3D.airborne = false; CH3D.heading = 0; CH3D.velHeading = 0; CH3D.speed = 0; CH3D.winchActive = false;
     CH3D.trackIdx = 1;
     winchLine.visible = false;
     stage.style.background = `linear-gradient(180deg, ${ch.skyTop} 0%, ${ch.skyBot} 100%)`;
@@ -8706,11 +8655,9 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
   document.querySelectorAll("[data-cam-zoom]").forEach(b=>{
     b.onclick = ()=>{
       const z = +b.dataset.camZoom;
-      CH3D.camZoom = z;
-      if(z >= 10) CH3D.camMode = 2;
-      else if(CH3D.camMode === 2) CH3D.camMode = 0;
+      applyCam({preset: z >= 6 ? "high" : "chase", dist: Math.max(4, z * 7), height: z >= 6 ? z * 1.5 : 3.2, orbit: 0, look: 1});
       refreshWorldLawsUI(); SFX.tap();
-      showMsg(z >= 10 ? "🦅 TOTAL FIELD, TRACK & TOWN OVERVIEW!" : `🔍 Camera Zoom set to ${z}x!`, 950);
+      showMsg("Camera distance " + Math.round(Math.max(4, z * 7)), 800);
     };
   });
   document.querySelectorAll("[data-law-grav]").forEach(b=>{
@@ -8748,21 +8695,52 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     b.onclick = ()=>dropCustomObstacle(b.dataset.drop);
   });
 
-  // 5 Camera Modes + Quick "🔍 Field View" Toggle + Mouse-Wheel Scroll Zoom!
+  const paintCam = ()=>{
+    const cam = CH3D.cam || loadCamSettings();
+    const label = (CAM_PRESETS[cam.preset] && CAM_PRESETS[cam.preset].name) || "Custom";
+    const read = $("#cam_readout");
+    if(read) read.textContent = label + " · height " + cam.height.toFixed(1) + " · distance " + cam.dist.toFixed(1);
+    document.querySelectorAll("[data-cam-preset]").forEach(b=>{
+      b.style.background = b.dataset.camPreset === cam.preset ? "rgba(255,209,77,.92)" : "rgba(15,23,42,.85)";
+      b.style.color = b.dataset.camPreset === cam.preset ? "#1a1404" : "";
+    });
+  };
+  const applyCam = (patch)=>{
+    CH3D.cam = Object.assign({}, CH3D.cam || loadCamSettings(), patch);
+    CH3D.cam.dist = Math.max(0.3, Math.min(28, CH3D.cam.dist));
+    CH3D.cam.height = Math.max(0.4, Math.min(22, CH3D.cam.height));
+    saveCamSettings(CH3D.cam);
+    paintCam();
+  };
+  paintCam();
   const bCam = $("#btn_cam");
   if(bCam) bCam.onclick = ()=>{
-    CH3D.camMode = ((CH3D.camMode||0) + 1) % 5;
-    if(CH3D.camMode === 2) CH3D.camZoom = 13.5;
-    else if(CH3D.camZoom > 4.0) CH3D.camZoom = 1.0;
-    const names = [
-      "🎥 Chase Close Cam",
-      "🎥 Wide Trail Cam",
-      "🦅 Total Field, Track & Town Overview",
-      "🛞 Side Mud & Wheel Crawl Cam",
-      "🤠 Hood / Cockpit Cam"
-    ];
-    SFX.tap(); showMsg(names[CH3D.camMode], 900);
+    const panel = $("#cam_settings");
+    if(!panel) return;
+    const open = panel.style.display === "none";
+    panel.style.display = open ? "flex" : "none";
+    if(open && $("#worldlaws_bar")) $("#worldlaws_bar").style.display = "none";
+    if(open && $("#mapbuilder_bar")) $("#mapbuilder_bar").style.display = "none";
+    paintCam();
+    SFX.tap();
   };
+  document.querySelectorAll("[data-cam-preset]").forEach(b=>{
+    b.onclick = ()=>{
+      const p = CAM_PRESETS[b.dataset.camPreset];
+      if(!p) return;
+      applyCam({preset:b.dataset.camPreset, dist:p.dist, height:p.height, orbit:p.orbit, look:p.look});
+      SFX.tap();
+    };
+  });
+  document.querySelectorAll("[data-cam-h]").forEach(b=>{
+    b.onclick = ()=>{ applyCam({height:(CH3D.cam.height||3) + (+b.dataset.camH), preset:"custom"}); SFX.tap(); };
+  });
+  document.querySelectorAll("[data-cam-d]").forEach(b=>{
+    b.onclick = ()=>{ applyCam({dist:(CH3D.cam.dist||8) + (+b.dataset.camD), preset:"custom"}); SFX.tap(); };
+  });
+  document.querySelectorAll("[data-cam-orbit]").forEach(b=>{
+    b.onclick = ()=>{ applyCam({orbit:(CH3D.cam.orbit||0) + (+b.dataset.camOrbit), preset:"custom"}); SFX.tap(); };
+  });
 
   const bZoomOut = $("#btn_zoom_out");
   if(bZoomOut) bZoomOut.onclick = ()=>{
@@ -8781,10 +8759,8 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
   stage.addEventListener("wheel", e=>{
     if(!CH3D) return;
     e.preventDefault();
-    const delta = e.deltaY > 0 ? 1.18 : 0.84;
-    CH3D.camZoom = Math.max(0.65, Math.min(18.0, (CH3D.camZoom || 1.0) * delta));
-    if(CH3D.camZoom > 6.0) CH3D.camMode = 2;
-    else if(CH3D.camMode === 2) CH3D.camMode = 0;
+    const delta = e.deltaY > 0 ? 1.15 : 0.87;
+    applyCam({dist: (CH3D.cam.dist || 8) * delta, preset: "custom"});
   }, {passive:false});
 
   const b4 = $("#btn_4wd");
@@ -8953,6 +8929,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
   };
 
   loadChapterRoom(CH3D.chIdx);
+  try{ window.CH3D = CH3D; }catch(e){}
   if(initialContract==="boss") setTimeout(()=>startBossRace3D(), 120);
   else if(initialContract==="haul") setTimeout(()=>toggleHitchLoad3D("bulldozer"), 120);
   else if(initialContract==="barn") setTimeout(()=>toggleHitchLoad3D("barnwreck"), 120);
@@ -9342,7 +9319,9 @@ function step3DChapterFrame(now){
   const maxSpd = (16.5 + st.speed * 0.075) * lowMultSpd * nitroMult * mudDrag * towSpdMult * (laws.speedMult||1.0) * bikeSpdBoost;
   const accel  = (18.5 + st.power * 0.095) * lowMultAcc * fourMult * diffMult * nitroMult * towAccMult * (laws.speedMult||1.0) * (isMotoType(CH3D.vType) ? 1.18 : 1);
 
+  const handbrake = !!(inp.rev && CH3D.speed > 4 && (inp.left || inp.right) && !inp.gas && !CH3D.cruiseGas);
   if(inp.gas || CH3D.cruiseGas || inp.nitro) CH3D.speed += accel * dt;
+  else if(handbrake) CH3D.speed -= accel * 0.28 * dt;
   else if(inp.rev) CH3D.speed -= accel * 0.88 * dt;
   else CH3D.speed *= (1 - (inMud ? 3.5 : 1.8) * dt);
 
@@ -9353,6 +9332,7 @@ function step3DChapterFrame(now){
       CH3D.x += (ax / adist) * 8.5 * dt;
       CH3D.z += (az / adist) * 8.5 * dt;
       CH3D.heading = Math.atan2(-az, ax);
+      CH3D.velHeading = CH3D.heading;
     } else {
       CH3D.winchActive = false;
       CH3D.winchLine.visible = false;
@@ -9377,13 +9357,53 @@ function step3DChapterFrame(now){
 
   const rideNow = carSpec3D(CH3D.vType);
   const isBikeNow = !!(rideNow && rideNow.moto);
-  const steerLimit = isBikeNow ? 0.78 : (CH3D.diffLock ? 0.44 : 0.58);
+  const steerLimit = isBikeNow ? 0.95 : 0.86;
   const targetSteer = (inp.left ? steerLimit : 0) + (inp.right ? -steerLimit : 0);
-  CH3D.steer += (targetSteer - CH3D.steer) * Math.min(1, dt * (isBikeNow ? 14 : 10));
+  CH3D.steer += (targetSteer - CH3D.steer) * Math.min(1, dt * (isBikeNow ? 20 : 16));
+  if(CH3D.velHeading == null || !Number.isFinite(CH3D.velHeading)) CH3D.velHeading = CH3D.heading;
 
-  if(Math.abs(CH3D.speed) > 0.15){
-    const turnRate = isBikeNow ? 3.15 : 2.2;
-    CH3D.heading += CH3D.steer * (CH3D.speed / Math.max(isBikeNow ? 5.5 : 8, maxSpd)) * turnRate * dt;
+  const absSpd = Math.abs(CH3D.speed);
+  const steerAmt = Math.min(1, Math.abs(CH3D.steer) / 0.55);
+  let grip = isBikeNow ? 0.9 : (CH3D.diffLock ? 0.86 : 0.7);
+  if(CH3D.speed > 6.5 && steerAmt > 0.62){
+    const over = Math.min(1, (CH3D.speed - 6.5) / 9);
+    grip -= (isBikeNow ? 0.18 : 0.36) * steerAmt * over;
+  }
+  if(handbrake && CH3D.speed > 4) grip -= 0.4;
+  if(inMud) grip = Math.min(grip, 0.4);
+  grip = Math.max(isBikeNow ? 0.55 : 0.24, Math.min(0.98, grip));
+
+  if(absSpd > 0.2){
+    const speedTurn = 0.62 + 0.38 * Math.min(1, absSpd / 6);
+    const turnRate = isBikeNow ? 3.7 : 3.15;
+    const dir = CH3D.speed < 0 ? -1 : 1;
+    CH3D.heading += CH3D.steer * speedTurn * turnRate * dir * dt;
+  }
+  let slip = CH3D.heading - CH3D.velHeading;
+  while(slip > Math.PI) slip -= Math.PI * 2;
+  while(slip < -Math.PI) slip += Math.PI * 2;
+  if(absSpd < 1.2){
+    CH3D.velHeading = CH3D.heading;
+    slip = 0;
+  } else {
+    const catchup = (0.8 + grip * 8.2) * dt;
+    CH3D.velHeading += slip * Math.min(1, catchup);
+    const maxSlip = (handbrake ? 1.05 : 0.42) + (1 - grip) * 0.55;
+    slip = CH3D.heading - CH3D.velHeading;
+    while(slip > Math.PI) slip -= Math.PI * 2;
+    while(slip < -Math.PI) slip += Math.PI * 2;
+    if(Math.abs(slip) > maxSlip){
+      slip = Math.sign(slip) * maxSlip;
+      CH3D.velHeading = CH3D.heading - slip;
+    }
+  }
+  CH3D.drifting = CH3D.speed > 6 && Math.abs(slip) > 0.32;
+  if(CH3D.drifting && (!CH3D._driftToast || performance.now() - CH3D._driftToast > 2400)){
+    CH3D._driftToast = performance.now();
+    showMsg(handbrake ? "💨 HANDBRAKE DRIFT!" : "💨 DRIFT!", 700);
+  }
+  if(CH3D.drifting && !inMud && !CH3D.airborne && Math.random() < 0.85){
+    spawnTrailDustPlume(CH3D.x, CH3D.y, CH3D.z, CH3D.heading, CH3D.speed, CH3D.steer);
   }
 
   const prevY = CH3D.y;
@@ -9394,8 +9414,9 @@ function step3DChapterFrame(now){
   const subDt = dt / numSubSteps;
 
   for(let sub=0; sub<numSubSteps; sub++){
-    nextX += Math.cos(CH3D.heading) * CH3D.speed * subDt;
-    nextZ -= Math.sin(CH3D.heading) * CH3D.speed * subDt;
+    const moveH = Number.isFinite(CH3D.velHeading) ? CH3D.velHeading : CH3D.heading;
+    nextX += Math.cos(moveH) * CH3D.speed * subDt;
+    nextZ -= Math.sin(moveH) * CH3D.speed * subDt;
 
     // 1. SOFT TREE LEAVES + HARD TREE TRUNK COLLISIONS!
     if(CH3D.trees){
@@ -9421,7 +9442,7 @@ function step3DChapterFrame(now){
 
     // 2. SOLID FENCES, POSTS, ROCKS, BOULDERS & VIADUCT COLUMNS
     const vSpecCol = carSpec3D(CH3D.vType);
-    const truckR = (vSpecCol && vSpecCol.moto) ? 0.72 : ((vSpecCol && vSpecCol.quad) ? 1.05 : 1.45);
+    const truckR = (vSpecCol && vSpecCol.moto) ? 0.55 : ((vSpecCol && vSpecCol.quad) ? 0.75 : 0.95);
     for(const ob of CH3D.obstacleColliders){
       const dx = nextX - ob.x, dz = nextZ - ob.z;
       const dist = Math.hypot(dx, dz), minD = truckR + ob.r;
@@ -9447,7 +9468,7 @@ function step3DChapterFrame(now){
         const dx = nextX - bc.cx, dz = nextZ - bc.cz;
         const lx =  dx * bc.cos - dz * bc.sin;
         const lz =  dx * bc.sin + dz * bc.cos;
-        const boxPad = (vSpecCol && vSpecCol.moto) ? 0.62 : ((vSpecCol && vSpecCol.quad) ? 0.95 : 1.35);
+        const boxPad = (vSpecCol && vSpecCol.moto) ? 0.4 : ((vSpecCol && vSpecCol.quad) ? 0.6 : ((vSpecCol && vSpecCol.wid) ? vSpecCol.wid * 0.42 : 0.85));
         const padX = bc.hx + boxPad, padZ = bc.hz + boxPad;
         if(Math.abs(lx) < padX && Math.abs(lz) < padZ){
           const penX = padX - Math.abs(lx);
@@ -9541,11 +9562,19 @@ function step3DChapterFrame(now){
     }
 
     const rdx = nextX - rv.x, rdz = nextZ - rv.z;
-    const rdist = Math.hypot(rdx, rdz);
-    if(rdist < 3.4 && rdist > 0.001){
-      const nx = rdx / rdist, nz = rdz / rdist;
-      nextX = rv.x + nx * 3.48;
-      nextZ = rv.z + nz * 3.48;
+    const rCos = Math.cos(rv.heading), rSin = Math.sin(rv.heading);
+    const along = rdx * rCos + rdz * rSin;
+    const side = rdx * rSin + rdz * rCos;
+    const me = carSpec3D(CH3D.vType);
+    const hitL = (rv.halfL || 2.1) + ((me && me.len) ? me.len * 0.42 : 1.7);
+    const hitW = (rv.halfW || 1.0) + ((me && me.wid) ? me.wid * 0.42 : 0.9);
+    if(Math.abs(along) < hitL && Math.abs(side) < hitW){
+      const penL = hitL - Math.abs(along), penW = hitW - Math.abs(side);
+      const nx = penW < penL ? (side >= 0 ? rSin : -rSin) : (along >= 0 ? rCos : -rCos);
+      const nz = penW < penL ? (side >= 0 ? rCos : -rCos) : (along >= 0 ? -rSin : rSin);
+      const push = (penW < penL ? penW : penL) + 0.08;
+      nextX = nextX + nx * push;
+      nextZ = nextZ + nz * push;
       const relSpd = Math.abs(CH3D.speed) + (rv.wrecked ? 0 : rv.speed*0.4);
       if(relSpd > 4.5 && rv.hitCooldown <= 0 && !rv.wrecked){
         rv.hitCooldown = 0.55;
@@ -9594,24 +9623,22 @@ function step3DChapterFrame(now){
   const hCenter = sampleWheelHeight3D(ch.mode, CH3D.x, CH3D.z);
 
   const wheelAvgH = (hFL + hFR + hRL + hRR) * 0.25;
-  const groundH = Math.max(wheelAvgH, hCenter - 0.02) + (CH3D.mudSink || 0);
+  // Plant on the ground under the middle of the car. A high wheel on a bump
+  // used to lift the whole body, and a noisy slope tipped it nose-down in the air.
+  const planted = Number.isFinite(hCenter) ? hCenter : wheelAvgH;
+  const groundH = planted + (CH3D.mudSink || 0);
   const wheelbase = Math.max(1.2, axF - axR);
   const rawPitch = Math.atan2(((hFL+hFR)*0.5) - ((hRL+hRR)*0.5), wheelbase);
-  // Correct right-hand-rule roll sign around local +X: positive rotation.x lifts -Z (Left) and lowers +Z (Right),
-  // so rawRoll MUST be atan2(hLeft - hRight, trackWidth) so the car tilts WITH the ground slope instead of opposite!
   const rawRoll  = Math.atan2(((hFL+hRL)*0.5) - ((hFR+hRR)*0.5), Math.max(0.2, halfT * 2));
   const bikeLean = (rideSpec && rideSpec.moto) ? CH3D.steer * Math.min(1, Math.abs(CH3D.speed) / 10) * 0.48 : 0;
-  const targetPitch = CH3D.onRampThisFrame ? Math.max(-0.42, Math.min(0.42, rawPitch)) : Math.max(-0.18, Math.min(0.18, rawPitch * 0.75));
-  const targetRoll  = ((CH3D.onRampThisFrame ? Math.max(-0.28, Math.min(0.28, rawRoll))  : Math.max(-0.10, Math.min(0.10, rawRoll  * 0.50))) + bikeLean);
+  const driftLean = CH3D.drifting ? Math.max(-0.16, Math.min(0.16, -CH3D.steer * 0.18)) : 0;
+  const targetPitch = CH3D.onRampThisFrame ? Math.max(-0.35, Math.min(0.35, rawPitch)) : Math.max(-0.06, Math.min(0.06, rawPitch * 0.25));
+  const targetRoll  = ((CH3D.onRampThisFrame ? Math.max(-0.22, Math.min(0.22, rawRoll))  : Math.max(-0.05, Math.min(0.05, rawRoll  * 0.25))) + bikeLean + driftLean);
 
   if(!CH3D.airborne){
-    if(CH3D.wasOnRamp && !CH3D.onRampThisFrame && Math.abs(CH3D.speed) > 7.5){
+    if(CH3D.wasOnRamp && !CH3D.onRampThisFrame && Math.abs(CH3D.speed) > 9 && (prevY - groundH) > 0.45){
       CH3D.airborne = true;
-      CH3D.vy = Math.max(4.8, Math.abs(CH3D.speed) * Math.max(0.24, Math.sin(Math.max(0.20, CH3D.pitch))) * 1.18);
-      CH3D.jumpStartPos = {x:CH3D.x, z:CH3D.z};
-    } else if(prevY - groundH > 0.65 && Math.abs(CH3D.speed) > 11.0){
-      CH3D.airborne = true;
-      CH3D.vy = 1.5;
+      CH3D.vy = Math.max(3.2, Math.abs(CH3D.speed) * 0.22);
       CH3D.jumpStartPos = {x:CH3D.x, z:CH3D.z};
     } else {
       CH3D.y = groundH;
@@ -9791,47 +9818,19 @@ function step3DChapterFrame(now){
     }
   });
 
-  // 5 CAMERA MODES + SCROLL/PINCH/BUTTON ZOOM OUT TO TOTAL FIELD & TRACK OVERVIEW!
-  const zm = CH3D.camZoom || 1.0;
-  let tx, ty, tz, lookX, lookY, lookZ;
-  if(CH3D.camMode === 2 || zm > 4.5){
-    // Mode 2: Bird's-Eye Total Field, Track & Old-School Town Overview!
-    const overviewH = Math.max(48, zm * 9.5);
-    const overviewBack = Math.max(35, zm * 5.2);
-    tx = CH3D.x - Math.cos(CH3D.heading) * overviewBack;
-    tz = CH3D.z + Math.sin(CH3D.heading) * overviewBack;
-    ty = CH3D.y + overviewH;
-    lookX = CH3D.x + Math.cos(CH3D.heading)*18;
-    lookY = CH3D.y;
-    lookZ = CH3D.z - Math.sin(CH3D.heading)*18;
-  } else if(CH3D.camMode === 3){
-    // Mode 3: Side Mud & Ramp Crawler Profile View!
-    const sideDist = 6.8 * zm;
-    tx = CH3D.x + Math.sin(CH3D.heading) * sideDist;
-    tz = CH3D.z + Math.cos(CH3D.heading) * sideDist;
-    ty = CH3D.y + 1.85 * zm;
-    lookX = CH3D.x; lookY = CH3D.y + 0.65; lookZ = CH3D.z;
-  } else if(CH3D.camMode === 4){
-    // Mode 4: First-Person Hood / Cockpit View!
-    tx = CH3D.x + Math.cos(CH3D.heading) * 0.45;
-    tz = CH3D.z - Math.sin(CH3D.heading) * 0.45;
-    ty = CH3D.y + 1.45;
-    lookX = CH3D.x + Math.cos(CH3D.heading) * 18.0;
-    lookY = CH3D.y + 1.1;
-    lookZ = CH3D.z - Math.sin(CH3D.heading) * 18.0;
-  } else {
-    // Mode 0 (Chase Close) & Mode 1 (Chase Wide)
-    const baseDist = (CH3D.camMode === 1 ? 11.5 : (towing ? 10.2 : 7.8)) * zm;
-    const baseH    = (CH3D.camMode === 1 ? 4.6  : (towing ? 3.8  : 3.1)) * zm;
-    tx = CH3D.x - Math.cos(CH3D.heading) * baseDist;
-    tz = CH3D.z + Math.sin(CH3D.heading) * baseDist;
-    const camGroundH = getExactTerrainHeight(ch.mode, tx, tz);
-    const midGroundH = getExactTerrainHeight(ch.mode, (CH3D.x+tx)*0.5, (CH3D.z+tz)*0.5);
-    ty = Math.max(CH3D.y + baseH, camGroundH + 2.2, midGroundH + 2.0);
-    lookX = CH3D.x + Math.cos(CH3D.heading)*2.2;
-    lookY = CH3D.y + 0.95;
-    lookZ = CH3D.z - Math.sin(CH3D.heading)*2.2;
-  }
+  const cam = CH3D.cam || loadCamSettings();
+  const orbit = CH3D.heading + (cam.orbit || 0);
+  const dist = Math.max(0.3, cam.dist || 8);
+  const height = Math.max(0.4, cam.height || 3);
+  const tx = CH3D.x - Math.cos(orbit) * dist;
+  const tz = CH3D.z + Math.sin(orbit) * dist;
+  let ty = CH3D.y + height;
+  const lookAhead = Math.min(3.5, cam.look || 0);
+  const lookX = CH3D.x + Math.cos(CH3D.heading) * lookAhead;
+  const lookY = CH3D.y + 0.85;
+  const lookZ = CH3D.z - Math.sin(CH3D.heading) * lookAhead;
+  const camGroundH = getExactTerrainHeight(ch.mode, tx, tz);
+  if(ty < camGroundH + 0.8) ty = camGroundH + 0.8;
 
   CH3D.camera.position.x += (tx - CH3D.camera.position.x) * Math.min(1, rawDt * 9);
   CH3D.camera.position.z += (tz - CH3D.camera.position.z) * Math.min(1, rawDt * 9);
@@ -10153,7 +10152,7 @@ function boot(){
         🏁 <b>Drive</b> — take your ride off-road, hit ramps &amp; do flips!<br>
         🏗️ <b>Build</b> — design your own farm &amp; town.<br>
         💼 <b>Jobs</b> — earn coins &amp; XP.<br>
-        ⭐ <b>Level up</b> to unlock new rides, parts &amp; buildings.<br>
+        ⭐ <b>Level up</b> for buildings. Every car, truck, and bike is already in the garage.<br>
         📤 <b>Share</b> your world with friends!
       </p>
       <button class="btn green" onclick="closeModal()">Let's build! 🚀</button>`);
@@ -10715,37 +10714,63 @@ function stopAIPlayback(){
   }
   if(window.speechSynthesis) try{ speechSynthesis.cancel(); }catch(e){}
 }
+function routeAIOutput(mode){
+  const session = navigator.audioSession;
+  if(!session) return;
+  try{ session.type = mode === "listen" ? "play-and-record" : "playback"; }catch(e){}
+}
+async function releaseAIVoiceRoute(){
+  if(_aiMedia){
+    try{ _aiMedia.getTracks().forEach(t=>{ try{ t.stop(); }catch(err){} }); }catch(e){}
+    _aiMedia = null;
+  }
+  if(_aiAudioCtx && _aiAudioCtx.state === "running"){
+    try{ await _aiAudioCtx.suspend(); }catch(e){}
+  }
+  routeAIOutput("speaker");
+}
+function aiSpeakerEl(){
+  let el = document.getElementById("ai-speaker");
+  if(!el){
+    el = document.createElement("audio");
+    el.id = "ai-speaker";
+    el.setAttribute("playsinline", "true");
+    el.setAttribute("webkit-playsinline", "true");
+    el.preload = "auto";
+    document.body.appendChild(el);
+  }
+  el.muted = false;
+  el.volume = 1;
+  return el;
+}
 function fallbackSpeak(text, after){
+  routeAIOutput("speaker");
   if(!window.speechSynthesis){ if(after) after(); return; }
   try{ speechSynthesis.cancel(); }catch(e){}
   const u = new SpeechSynthesisUtterance(String(text).slice(0, 400));
-  u.rate = 1.02; u.pitch = 1.05;
+  u.rate = 1.02; u.pitch = 1.05; u.volume = 1;
   u.onend = ()=>{ if(after) after(); };
   u.onerror = ()=>{ if(after) after(); };
   try{ speechSynthesis.speak(u); }catch(e){ if(after) after(); }
 }
 async function playAIMp3(buf){
-  const ctx = await unlockAIAudio();
-  if(ctx){
-    const audioBuf = await ctx.decodeAudioData(buf.slice(0));
-    await new Promise((resolve, reject)=>{
-      stopAIPlayback();
-      const src = ctx.createBufferSource();
-      src.buffer = audioBuf;
-      src.connect(ctx.destination);
-      src.onended = ()=>{ _aiSrc = null; resolve(); };
-      _aiSrc = src;
-      try{ src.start(0); }catch(e){ reject(e); }
-    });
-    return;
-  }
+  await releaseAIVoiceRoute();
   const blob = new Blob([buf], { type: "audio/mpeg" });
   const url = URL.createObjectURL(blob);
-  stopAIPlayback();
-  _aiAudioEl = new Audio(url);
-  _aiAudioEl.dataset.url = url;
-  await _aiAudioEl.play();
-  await new Promise(res=>{ _aiAudioEl.onended = res; _aiAudioEl.onerror = res; });
+  const audio = aiSpeakerEl();
+  try{ audio.pause(); }catch(e){}
+  if(audio.dataset.url){ try{ URL.revokeObjectURL(audio.dataset.url); }catch(e){} }
+  audio.dataset.url = url;
+  audio.src = url;
+  audio.muted = false;
+  audio.volume = 1;
+  _aiAudioEl = audio;
+  await audio.play();
+  await new Promise(res=>{
+    const done = ()=>{ audio.onended = null; audio.onerror = null; res(); };
+    audio.onended = done;
+    audio.onerror = done;
+  });
 }
 async function speakAIReply(text){
   if(!aiSpeakEnabled() || !text) return;
@@ -10759,7 +10784,7 @@ async function speakAIReply(text){
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: clipped, preset: getAIVoicePreset() })
+      body: JSON.stringify({ text: clipped, preset: getAIVoicePreset(), playerName: (currentAIPlayer() && currentAIPlayer().name) || "Jax" })
     });
     if(r.status === 429){ fallbackSpeak(clipped, after); return; }
     if(!r.ok) throw new Error("tts");
@@ -10777,6 +10802,12 @@ function setAITalkMode(on){
   if(b){
     if(b.type === "checkbox") b.checked = _aiTalkMode;
     else { b.classList.toggle("on", _aiTalkMode); b.setAttribute("aria-pressed", _aiTalkMode ? "true" : "false"); }
+  }
+  const voiceBtn = $("#aichatvoicechat");
+  if(voiceBtn){
+    voiceBtn.classList.toggle("on", _aiTalkMode);
+    voiceBtn.setAttribute("aria-pressed", _aiTalkMode ? "true" : "false");
+    voiceBtn.textContent = _aiTalkMode ? "Listening" : "Voice";
   }
   if(_aiTalkMode){
     setAISpeak(true);
@@ -11086,13 +11117,7 @@ async function fetchJsonAI(path, body, timeoutMs){
 async function fetchAIImage(prompt, imageDataUrl){
   const body = { prompt: prompt };
   if(imageDataUrl) body.image = imageDataUrl;
-  const once = function(){ return fetchJsonAI("/api/image", body, 85000); };
-  let hit;
-  try{ hit = await once(); }
-  catch(e){ hit = null; }
-  if(hit && hit.data && hit.data.image) return hit;
-  if(hit && hit.r && hit.r.status === 429) return hit;
-  try{ return await once(); }
+  try{ return await fetchJsonAI("/api/image", body, 70000); }
   catch(e){ return { r: null, data: {}, error: e }; }
 }
 function setAIBusy(on){
@@ -11330,7 +11355,7 @@ async function sendAIChat(text, opts){
   _aiAbort = ac;
   const kill = setTimeout(function(){ try{ ac.abort(); }catch(e){} }, 70000);
   setAIBusy(true);
-  let typing = addAIBubble("bot typing", wantEdit ? "Editing your picture…" : (wantPic ? "Making that picture…" : "…"), null, null, {plain:true, noActions:true});
+  let typing = addAIBubble("bot typing", wantEdit ? "Editing your picture…" : "…", null, null, {plain:true, noActions:true});
   layoutAIChatForKeyboard();
   let reply = "";
   let img = "";
@@ -11511,6 +11536,7 @@ function toggleAIMic(){
 }
 async function startAIListen(fromTalk){
   if(_aiBusy) return;
+  routeAIOutput("listen");
   const btn = $("#aichatmic");
   const mime = recorderMime();
   if(mime && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
@@ -11528,6 +11554,14 @@ async function startAIListen(fromTalk){
       return;
     }catch(e){
       stopAIMic();
+      const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError" || e.name === "NotFoundError");
+      if(denied){
+        addAIBubble("sys", e.name === "NotFoundError"
+          ? "No microphone was found. You can still type."
+          : "The microphone is blocked. Allow the mic for this site, then tap Voice again. You can still type.");
+        if(_aiTalkMode) setAITalkMode(false);
+        return;
+      }
     }
   }
   startWebSpeechFallback(fromTalk);
@@ -11562,6 +11596,7 @@ async function finishAIRecording(fromTalk){
   _aiChunks = [];
   const rec = _aiRecorder; _aiRecorder = null;
   if(_aiMedia){ try{ _aiMedia.getTracks().forEach(t=>t.stop()); }catch(e){} _aiMedia = null; }
+  routeAIOutput("speaker");
   if(!chunks.length){ if(fromTalk && _aiTalkMode && !_aiBusy) setTimeout(()=>startAIListen(true), 400); return; }
   const mime = (rec && rec.mimeType) || chunks[0].type || "audio/webm";
   const blob = new Blob(chunks, { type: mime });
@@ -11590,14 +11625,16 @@ async function finishAIRecording(fromTalk){
       setTimeout(()=>startAIListen(true), 500);
     }
   }catch(e){
-    startWebSpeechFallback(fromTalk);
+    addAIBubble("sys", "I couldn't hear that. Tap Voice to try again. You can still type.");
+    if(fromTalk && _aiTalkMode && !_aiBusy) setTimeout(()=>startAIListen(true), 600);
   }
 }
 function startWebSpeechFallback(fromTalk){
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   const btn = $("#aichatmic");
   if(!Rec){
-    if(!fromTalk) addAIBubble("sys", "Voice typing isn't available in this browser. You can still type your message!");
+    addAIBubble("sys", "This browser can't use the microphone. You can still type your message.");
+    if(_aiTalkMode) setAITalkMode(false);
     return;
   }
   try{
@@ -11891,6 +11928,7 @@ function wireAIChat(){
   on("#aichatvoice", "click", ()=>{ SFX.tap(); openAIVoices(); });
   on("#aivoicesclose", "click", ()=>{ SFX.tap(); closeAIVoices(); });
   on("#aichatmic", "click", ()=>{ SFX.tap(); toggleAIMic(); });
+  on("#aichatvoicechat", "click", ()=>{ SFX.tap(); setAITalkMode(!_aiTalkMode); });
   on("#aichatcam", "click", ()=>{
     SFX.tap();
     const inp = $("#aichatphoto");

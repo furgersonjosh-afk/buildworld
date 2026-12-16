@@ -55,19 +55,33 @@ module.exports = async function handler(req, res){
   const filename = "clip." + (ext === "mpeg" ? "mp3" : ext);
 
   try{
-    const form = new FormData();
-    form.append("file", new Blob([buf], { type: mime }), filename);
-    form.append("model", process.env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
-    form.append("language", "en");
-    const r = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { "Authorization": "Bearer " + creds.key },
-      body: form
+    const models = [];
+    const preferred = process.env.TRANSCRIBE_MODEL || "gpt-transcribe";
+    [preferred, "gpt-transcribe", "gpt-4o-mini-transcribe"].forEach(function(name){
+      if(name && models.indexOf(name) < 0) models.push(name);
     });
-    const data = await r.json().catch(()=>({}));
-    if(!r.ok){
-      const err = new Error("upstream " + r.status);
-      err.status = r.status;
+    let data = null;
+    let lastStatus = 0;
+    for(let i = 0; i < models.length; i++){
+      const form = new FormData();
+      form.append("file", new Blob([buf], { type: mime }), filename);
+      form.append("model", models[i]);
+      form.append("language", "en");
+      const r = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + creds.key },
+        body: form
+      });
+      data = await r.json().catch(()=>({}));
+      if(r.ok){ lastStatus = 200; break; }
+      lastStatus = r.status;
+      // A retired model id is a 400/404. Try the next one. Other errors stop.
+      if(r.status !== 400 && r.status !== 404) break;
+      data = null;
+    }
+    if(!data || lastStatus !== 200){
+      const err = new Error("upstream " + (lastStatus || 502));
+      err.status = lastStatus || 502;
       throw err;
     }
     const text = String((data && (data.text || data.transcript)) || "").trim();
