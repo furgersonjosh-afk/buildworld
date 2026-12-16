@@ -3222,6 +3222,7 @@ function placeModel(g,type,c,scene){
     applyRiggedPose(g.userData.rig, 0.25, 0, 0, 0, 0, !!c.lift);
   }
   g.add(m);
+  g.userData.modelKind = "glb";
   if(typeof ensureTruckMudSystem === "function" && typeof updateTruckVisualMud === "function"){
     ensureTruckMudSystem(g, type);
     updateTruckVisualMud(g, (c && c.mudLevel) || 0);
@@ -3268,6 +3269,7 @@ function loadCarModel(g,type,c,url){
   const fallback = function(){
     if(isRaceCarType(type)) buildRaceCar3D(g,type,c);
     else buildProceduralCar(g,type,c);
+    g.userData.modelKind = "procedural";
   };
   if(!url){ fallback(); return; }
   try{
@@ -6075,10 +6077,32 @@ function chapter3DScreen(){
         <canvas id="ch3d_minimap" width="144" height="92" style="border:2px solid rgba(255,255,255,0.85);border-radius:4px;background:rgba(15,23,42,0.82);box-shadow:0 4px 12px rgba(0,0,0,0.45)"></canvas>
         <div style="display:flex;gap:4px;align-items:center">
           <button id="btn_unstuck" title="Reset / Recover Vehicle" style="cursor:pointer;width:32px;height:28px;border-radius:5px;border:1px solid #94a3b8;background:rgba(15,23,42,0.88);color:#fff;font-size:14px;font-weight:900">🔄</button>
-          <button id="btn_cam" title="Switch Camera View" style="cursor:pointer;width:32px;height:28px;border-radius:5px;border:1px solid #94a3b8;background:rgba(15,23,42,0.88);color:#fff;font-size:14px">🎥</button>
+          <button id="btn_cam" title="Camera settings" style="cursor:pointer;height:28px;padding:0 8px;border-radius:5px;border:1px solid #ffd14d;background:rgba(15,23,42,0.92);color:#ffd14d;font-size:12px;font-weight:900">Cam</button>
           <button id="btn_xray" title="X-Ray Translucent Body & Internal Engine View" style="cursor:pointer;height:28px;padding:0 7px;border-radius:5px;border:1px solid #94a3b8;background:rgba(15,23,42,0.88);color:#e2e8f0;font-size:11px;font-weight:900">XRay</button>
           <button id="btn_jbeam" title="Node-Beam JBeam Physics Skeleton" style="cursor:pointer;height:28px;padding:0 7px;border-radius:5px;border:1px solid #4ade80;background:rgba(15,23,42,0.88);color:#4ade80;font-size:11px;font-weight:900">🟢 JBeam</button>
         </div>
+      </div>
+
+      <div id="cam_settings" style="display:none;flex-direction:column;gap:6px;background:rgba(9,15,36,.96);padding:8px;border-radius:12px;border:2px solid #ffd14d;pointer-events:auto;max-width:360px">
+        <b style="font-size:12px;color:#ffd14d">Camera</b>
+        <div style="display:flex;gap:4px;flex-wrap:wrap">
+          <button class="dchip" data-cam-preset="chase" style="cursor:pointer;font-size:11px;padding:4px 7px">Chase</button>
+          <button class="dchip" data-cam-preset="close" style="cursor:pointer;font-size:11px;padding:4px 7px">Close</button>
+          <button class="dchip" data-cam-preset="far" style="cursor:pointer;font-size:11px;padding:4px 7px">Far</button>
+          <button class="dchip" data-cam-preset="high" style="cursor:pointer;font-size:11px;padding:4px 7px">High</button>
+          <button class="dchip" data-cam-preset="hood" style="cursor:pointer;font-size:11px;padding:4px 7px">Hood</button>
+          <button class="dchip" data-cam-preset="bumper" style="cursor:pointer;font-size:11px;padding:4px 7px">Bumper</button>
+          <button class="dchip" data-cam-preset="side" style="cursor:pointer;font-size:11px;padding:4px 7px">Side</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <button class="dchip" data-cam-h="-0.5" style="cursor:pointer;min-width:36px">H−</button>
+          <button class="dchip" data-cam-h="0.5" style="cursor:pointer;min-width:36px">H+</button>
+          <button class="dchip" data-cam-d="-1" style="cursor:pointer;min-width:36px">D−</button>
+          <button class="dchip" data-cam-d="1" style="cursor:pointer;min-width:36px">D+</button>
+          <button class="dchip" data-cam-orbit="-0.45" style="cursor:pointer;min-width:36px">↺</button>
+          <button class="dchip" data-cam-orbit="0.45" style="cursor:pointer;min-width:36px">↻</button>
+        </div>
+        <div id="cam_readout" style="font-size:11px;color:#e2e8f0;font-weight:800">Chase</div>
       </div>
 
       <!-- TOGGLEABLE LIVE 3D MAP BUILDER BAR -->
@@ -6471,6 +6495,25 @@ function toggleBuildWorldFullscreen(){
   setTimeout(()=>{ resize3DChapterStage(); if(typeof showroomResize==="function") showroomResize(); }, 80);
 }
 
+const CAM_PRESETS = {
+  chase:  {dist:8, height:3.2, orbit:0, look:1.2, name:"Chase"},
+  close:  {dist:4.6, height:2.0, orbit:0, look:0.6, name:"Close"},
+  far:    {dist:16, height:6.4, orbit:0, look:1.4, name:"Far"},
+  high:   {dist:10, height:14, orbit:0.15, look:0, name:"High"},
+  hood:   {dist:0.35, height:1.45, orbit:0, look:8, name:"Hood"},
+  bumper: {dist:2.6, height:0.9, orbit:0, look:4, name:"Bumper"},
+  side:   {dist:8, height:2.4, orbit:1.57, look:0, name:"Side"}
+};
+function loadCamSettings(){
+  try{
+    const s = JSON.parse(localStorage.getItem("bw_cam_v1") || "null");
+    if(s && CAM_PRESETS[s.preset]) return s;
+  }catch(e){}
+  return {preset:"chase", dist:8, height:3.2, orbit:0, look:1.2};
+}
+function saveCamSettings(cam){
+  try{ localStorage.setItem("bw_cam_v1", JSON.stringify(cam)); }catch(e){}
+}
 function start3DChapterMode(initialIdx, initialContract){
   if(typeof showroomUnmount==='function') showroomUnmount();
   stopDrive(); stopBattle(); stop3DChapterMode();
@@ -6480,7 +6523,7 @@ function start3DChapterMode(initialIdx, initialContract){
   const stage = $("#ch3dstage");
   const w = Math.max(1, window.innerWidth || stage.clientWidth || 320), h = Math.max(1, window.innerHeight || stage.clientHeight || 240);
 
-  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, logarithmicDepthBuffer:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
   renderer.setSize(w, h, false);
   renderer.shadowMap.enabled = true;
@@ -6491,7 +6534,7 @@ function start3DChapterMode(initialIdx, initialContract){
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x1b4d24, 0.00045);
-  const camera = new THREE.PerspectiveCamera(48, w/h, 0.1, 3500);
+  const camera = new THREE.PerspectiveCamera(48, w/h, 0.25, 2200);
   camera.position.set(-8.5, 3.8, 5.5);
 
   try{
@@ -6728,6 +6771,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
   const mountActiveRig = (rType)=>{
     if(!isKnownVehicle(rType)) rType = ownedVehicleKeys()[0] || "crawler";
     while(carHolder.children.length) carHolder.remove(carHolder.children[0]);
+    carHolder.userData.modelKind = "";
     carHolder.userData.jbeamGrp = null;
     carHolder.userData.xrayGrp = null;
     carHolder.userData.mudClumpGroup = null;
@@ -6756,6 +6800,9 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       finishMount();
     }
   };
+  try{
+    if(getGLTFLoader._ktx2){ getGLTFLoader._ktx2.detectSupport(renderer); getGLTFLoader._ktxReady = true; }
+  }catch(e){}
   mountActiveRig(vType);
 
   CH3D = {
@@ -6763,7 +6810,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     renderer, scene, camera, envGroup, parkGroup, carHolder, arrowGrp, winchLine, vType, vCfg,
     chIdx: initialIdx || 0,
     x: 0, z: 0, y: 0.2, vy: 0, mudSink: 0, airborne: false, jumpStartPos: null, bestAirFt: 0,
-    heading: 0, velHeading: 0, drifting: false, speed: 0, steer: 0, wheelSpin: 0, camMode: 0, camZoom: 1.0, shakeTime: 0,
+    heading: 0, velHeading: 0, drifting: false, speed: 0, steer: 0, wheelSpin: 0, camMode: 0, camZoom: 1.0, cam: loadCamSettings(), shakeTime: 0,
     pitch: 0, roll: 0, coins: 0, wrecksCount: 0, trackIdx: 1, lapsDone: 0,
     fourWD: true, lowGear: false, diffLock: false, winchActive: false, xrayOn: false, jbeamOn: false, slowMo: false, engineRunning: true,
     anchorPos: new THREE.Vector3(12.5, 1.4, 8.8),
@@ -7531,7 +7578,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(wid, len), mat);
       pl.rotation.x = -Math.PI/2;
       if(alongX) pl.rotation.z = -Math.PI/2;
-      pl.position.set((r[0]+r[1])/2, y0 + (alongX ? 0.006 : 0), (r[2]+r[3])/2);
+      pl.position.set((r[0]+r[1])/2, y0 + (alongX ? 0.02 : 0.055), (r[2]+r[3])/2);
       pl.receiveShadow = true;
       parkGroup.add(pl);
     });
@@ -7567,9 +7614,9 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const walkMat = new THREE.MeshStandardMaterial({map:_v20Tex("asphalt_plate"), vertexColors:true, color:0xffffff, roughness:0.85, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2});
     // block pads (plaza paving) + 2.6m sidewalks
     { const pad = _v20Hex(0x6b7280), boxes = [];
-      swCells.forEach(c=>boxes.push({x0:c[0], x1:c[1], z0:c[2], z1:c[3], y0:-0.05, y1:0.035, col:pad, plain:true}));
+      swCells.forEach(c=>boxes.push({x0:c[0], x1:c[1], z0:c[2], z1:c[3], y0:-0.05, y1:0.09, col:pad, plain:true}));
       const m = new THREE.Mesh(_v20Merged(boxes, 4, 4), walkMat); m.receiveShadow = true; parkGroup.add(m); }
-    _v20Sidewalks(swCells, 2.6, 0.065, 0xc7cbd1, walkMat);
+    _v20Sidewalks(swCells, 2.6, 0.12, 0xc7cbd1, walkMat);
     stats.cells = swCells.length;
 
     const pal = [0x9b4a3a,0xb08968,0x8d99ae,0x6c757d,0xd4c4a8,0x7a9cc6,0x5e81ac,0xc9b79c,0xa3b18a,0xe9d8a6,0x9c6644,0x84a59d,0xbfc0c0,0x6d597a,0xe5989b,0x52796f];
@@ -7656,7 +7703,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
         [[-11, 11], [38, 50], [-50, -38]].forEach(zr=>{
           {
             [xr[0]-2.6, xr[1]+0.4].forEach(sx=>{
-              for(let z=zr[0]+0.8; z<zr[1]-0.8; z+=1.6) cw.push({x0:sx, x1:sx+2.2, z0:z, z1:z+0.8, y0:0.0, y1:0.045, col:wc, plain:true});
+              for(let z=zr[0]+0.8; z<zr[1]-0.8; z+=1.6) cw.push({x0:sx, x1:sx+2.2, z0:z, z1:z+0.8, y0:0.08, y1:0.11, col:wc, plain:true});
             });
           }
         });
@@ -8058,7 +8105,8 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const mZonesForCol = getMudZonesForMode(mode);
     for(let i=0;i<pos.count;i++){
       const vx = pos.getX(i), vz = pos.getZ(i);
-      const hy = evalChapterTerrainY(mode, vx, vz);
+      let hy = evalChapterTerrainY(mode, vx, vz);
+      if(mode === "nightcity" && Math.abs(vx) < 250 && Math.abs(vz) < 200) hy = -0.55;
       pos.setY(i, hy);
       const shade = Math.max(0.74, Math.min(1.14, 0.90 + 0.14*Math.sin(vx*0.08)*Math.cos(vz*0.08) + Math.min(0.18, hy*0.03)));
       let rC = shade * 0.78, gC = shade * 0.96, bC = shade * 0.74;
@@ -8558,11 +8606,9 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
   document.querySelectorAll("[data-cam-zoom]").forEach(b=>{
     b.onclick = ()=>{
       const z = +b.dataset.camZoom;
-      CH3D.camZoom = z;
-      if(z >= 10) CH3D.camMode = 2;
-      else if(CH3D.camMode === 2) CH3D.camMode = 0;
+      applyCam({preset: z >= 6 ? "high" : "chase", dist: Math.max(4, z * 7), height: z >= 6 ? z * 1.5 : 3.2, orbit: 0, look: 1});
       refreshWorldLawsUI(); SFX.tap();
-      showMsg(z >= 10 ? "🦅 TOTAL FIELD, TRACK & TOWN OVERVIEW!" : `🔍 Camera Zoom set to ${z}x!`, 950);
+      showMsg("Camera distance " + Math.round(Math.max(4, z * 7)), 800);
     };
   });
   document.querySelectorAll("[data-law-grav]").forEach(b=>{
@@ -8600,21 +8646,52 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     b.onclick = ()=>dropCustomObstacle(b.dataset.drop);
   });
 
-  // 5 Camera Modes + Quick "🔍 Field View" Toggle + Mouse-Wheel Scroll Zoom!
+  const paintCam = ()=>{
+    const cam = CH3D.cam || loadCamSettings();
+    const label = (CAM_PRESETS[cam.preset] && CAM_PRESETS[cam.preset].name) || "Custom";
+    const read = $("#cam_readout");
+    if(read) read.textContent = label + " · height " + cam.height.toFixed(1) + " · distance " + cam.dist.toFixed(1);
+    document.querySelectorAll("[data-cam-preset]").forEach(b=>{
+      b.style.background = b.dataset.camPreset === cam.preset ? "rgba(255,209,77,.92)" : "rgba(15,23,42,.85)";
+      b.style.color = b.dataset.camPreset === cam.preset ? "#1a1404" : "";
+    });
+  };
+  const applyCam = (patch)=>{
+    CH3D.cam = Object.assign({}, CH3D.cam || loadCamSettings(), patch);
+    CH3D.cam.dist = Math.max(0.3, Math.min(28, CH3D.cam.dist));
+    CH3D.cam.height = Math.max(0.4, Math.min(22, CH3D.cam.height));
+    saveCamSettings(CH3D.cam);
+    paintCam();
+  };
+  paintCam();
   const bCam = $("#btn_cam");
   if(bCam) bCam.onclick = ()=>{
-    CH3D.camMode = ((CH3D.camMode||0) + 1) % 5;
-    if(CH3D.camMode === 2) CH3D.camZoom = 13.5;
-    else if(CH3D.camZoom > 4.0) CH3D.camZoom = 1.0;
-    const names = [
-      "🎥 Chase Close Cam",
-      "🎥 Wide Trail Cam",
-      "🦅 Total Field, Track & Town Overview",
-      "🛞 Side Mud & Wheel Crawl Cam",
-      "🤠 Hood / Cockpit Cam"
-    ];
-    SFX.tap(); showMsg(names[CH3D.camMode], 900);
+    const panel = $("#cam_settings");
+    if(!panel) return;
+    const open = panel.style.display === "none";
+    panel.style.display = open ? "flex" : "none";
+    if(open && $("#worldlaws_bar")) $("#worldlaws_bar").style.display = "none";
+    if(open && $("#mapbuilder_bar")) $("#mapbuilder_bar").style.display = "none";
+    paintCam();
+    SFX.tap();
   };
+  document.querySelectorAll("[data-cam-preset]").forEach(b=>{
+    b.onclick = ()=>{
+      const p = CAM_PRESETS[b.dataset.camPreset];
+      if(!p) return;
+      applyCam({preset:b.dataset.camPreset, dist:p.dist, height:p.height, orbit:p.orbit, look:p.look});
+      SFX.tap();
+    };
+  });
+  document.querySelectorAll("[data-cam-h]").forEach(b=>{
+    b.onclick = ()=>{ applyCam({height:(CH3D.cam.height||3) + (+b.dataset.camH), preset:"custom"}); SFX.tap(); };
+  });
+  document.querySelectorAll("[data-cam-d]").forEach(b=>{
+    b.onclick = ()=>{ applyCam({dist:(CH3D.cam.dist||8) + (+b.dataset.camD), preset:"custom"}); SFX.tap(); };
+  });
+  document.querySelectorAll("[data-cam-orbit]").forEach(b=>{
+    b.onclick = ()=>{ applyCam({orbit:(CH3D.cam.orbit||0) + (+b.dataset.camOrbit), preset:"custom"}); SFX.tap(); };
+  });
 
   const bZoomOut = $("#btn_zoom_out");
   if(bZoomOut) bZoomOut.onclick = ()=>{
@@ -8633,10 +8710,8 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
   stage.addEventListener("wheel", e=>{
     if(!CH3D) return;
     e.preventDefault();
-    const delta = e.deltaY > 0 ? 1.18 : 0.84;
-    CH3D.camZoom = Math.max(0.65, Math.min(18.0, (CH3D.camZoom || 1.0) * delta));
-    if(CH3D.camZoom > 6.0) CH3D.camMode = 2;
-    else if(CH3D.camMode === 2) CH3D.camMode = 0;
+    const delta = e.deltaY > 0 ? 1.15 : 0.87;
+    applyCam({dist: (CH3D.cam.dist || 8) * delta, preset: "custom"});
   }, {passive:false});
 
   const b4 = $("#btn_4wd");
@@ -9694,47 +9769,19 @@ function step3DChapterFrame(now){
     }
   });
 
-  // 5 CAMERA MODES + SCROLL/PINCH/BUTTON ZOOM OUT TO TOTAL FIELD & TRACK OVERVIEW!
-  const zm = CH3D.camZoom || 1.0;
-  let tx, ty, tz, lookX, lookY, lookZ;
-  if(CH3D.camMode === 2 || zm > 4.5){
-    // Mode 2: Bird's-Eye Total Field, Track & Old-School Town Overview!
-    const overviewH = Math.max(48, zm * 9.5);
-    const overviewBack = Math.max(35, zm * 5.2);
-    tx = CH3D.x - Math.cos(CH3D.heading) * overviewBack;
-    tz = CH3D.z + Math.sin(CH3D.heading) * overviewBack;
-    ty = CH3D.y + overviewH;
-    lookX = CH3D.x + Math.cos(CH3D.heading)*18;
-    lookY = CH3D.y;
-    lookZ = CH3D.z - Math.sin(CH3D.heading)*18;
-  } else if(CH3D.camMode === 3){
-    // Mode 3: Side Mud & Ramp Crawler Profile View!
-    const sideDist = 6.8 * zm;
-    tx = CH3D.x + Math.sin(CH3D.heading) * sideDist;
-    tz = CH3D.z + Math.cos(CH3D.heading) * sideDist;
-    ty = CH3D.y + 1.85 * zm;
-    lookX = CH3D.x; lookY = CH3D.y + 0.65; lookZ = CH3D.z;
-  } else if(CH3D.camMode === 4){
-    // Mode 4: First-Person Hood / Cockpit View!
-    tx = CH3D.x + Math.cos(CH3D.heading) * 0.45;
-    tz = CH3D.z - Math.sin(CH3D.heading) * 0.45;
-    ty = CH3D.y + 1.45;
-    lookX = CH3D.x + Math.cos(CH3D.heading) * 18.0;
-    lookY = CH3D.y + 1.1;
-    lookZ = CH3D.z - Math.sin(CH3D.heading) * 18.0;
-  } else {
-    // Mode 0 (Chase Close) & Mode 1 (Chase Wide)
-    const baseDist = (CH3D.camMode === 1 ? 11.5 : (towing ? 10.2 : 7.8)) * zm;
-    const baseH    = (CH3D.camMode === 1 ? 4.6  : (towing ? 3.8  : 3.1)) * zm;
-    tx = CH3D.x - Math.cos(CH3D.heading) * baseDist;
-    tz = CH3D.z + Math.sin(CH3D.heading) * baseDist;
-    const camGroundH = getExactTerrainHeight(ch.mode, tx, tz);
-    const midGroundH = getExactTerrainHeight(ch.mode, (CH3D.x+tx)*0.5, (CH3D.z+tz)*0.5);
-    ty = Math.max(CH3D.y + baseH, camGroundH + 2.2, midGroundH + 2.0);
-    lookX = CH3D.x + Math.cos(CH3D.heading)*2.2;
-    lookY = CH3D.y + 0.95;
-    lookZ = CH3D.z - Math.sin(CH3D.heading)*2.2;
-  }
+  const cam = CH3D.cam || loadCamSettings();
+  const orbit = CH3D.heading + (cam.orbit || 0);
+  const dist = Math.max(0.3, cam.dist || 8);
+  const height = Math.max(0.4, cam.height || 3);
+  const tx = CH3D.x - Math.cos(orbit) * dist;
+  const tz = CH3D.z + Math.sin(orbit) * dist;
+  let ty = CH3D.y + height;
+  const lookAhead = Math.min(3.5, cam.look || 0);
+  const lookX = CH3D.x + Math.cos(CH3D.heading) * lookAhead;
+  const lookY = CH3D.y + 0.85;
+  const lookZ = CH3D.z - Math.sin(CH3D.heading) * lookAhead;
+  const camGroundH = getExactTerrainHeight(ch.mode, tx, tz);
+  if(ty < camGroundH + 0.8) ty = camGroundH + 0.8;
 
   CH3D.camera.position.x += (tx - CH3D.camera.position.x) * Math.min(1, rawDt * 9);
   CH3D.camera.position.z += (tz - CH3D.camera.position.z) * Math.min(1, rawDt * 9);
