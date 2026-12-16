@@ -100,8 +100,8 @@ function openaiImageCredentials(){
   };
 }
 
-// Pictures: gpt-image-2.6 returns 403 on this key. gpt-image-2 still answers until
-// 2027-02-10, so try it first. Grok Imagine is the backup that has been returning photos.
+// gpt-image-2.6 is 403 on this key. gpt-image-2 stays up until 2027-02-10 but
+// times out here, so the model that actually returns a photo goes first.
 function imageCredentials(){
   return openaiImageCredentials() || gatewayCredentials();
 }
@@ -109,12 +109,12 @@ function imageProviderChain(){
   const list = [];
   const o = openaiImageCredentials();
   const g = gatewayCredentials();
-  if(o){
-    list.push({ creds: o, model: "gpt-image-2", quality: "high", timeout: 40000 });
-  }
   if(g){
     const grok = (g.imageFallback && /grok/i.test(g.imageFallback)) ? g.imageFallback : "spacexai/grok-imagine-image";
     list.push({ creds: g, model: grok, timeout: 25000 });
+  }
+  if(o){
+    list.push({ creds: o, model: "gpt-image-2", quality: "high", timeout: 18000 });
   }
   return list;
 }
@@ -788,12 +788,12 @@ function editProviderChain(){
   const list = [];
   const o = openaiImageCredentials();
   const g = gatewayCredentials();
-  if(o){
-    list.push({ creds: o, model: "gpt-image-2", quality: "high", timeout: 45000 });
-  }
   if(g){
     const grok = (g.imageFallback && /grok/i.test(g.imageFallback)) ? g.imageFallback : "spacexai/grok-imagine-image";
-    list.push({ creds: g, model: grok, timeout: 25000 });
+    list.push({ creds: g, model: grok, timeout: 30000 });
+  }
+  if(o){
+    list.push({ creds: o, model: "gpt-image-2", quality: "high", timeout: 20000 });
   }
   return list;
 }
@@ -807,7 +807,9 @@ function editInputFidelity(model){
 
 async function editImage({ key, base, kind, model, prompt, quality, imageDataUrl, timeout }){
   const tmo = timeout || (kind === "openai" ? 55000 : 35000);
-  const canChatEdit = usesChatImage(model) || (kind === "gateway" && !/^gpt-image/.test(String(model || "")));
+  // Grok Imagine edits through the images API. Chat-completions image calls
+  // come back 400 for that model. Gemini-style models still use chat.
+  const canChatEdit = usesChatImage(model);
   if(canChatEdit){
     const data = await postJson(base + "/chat/completions", key, {
       model,

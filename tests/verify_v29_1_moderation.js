@@ -33,10 +33,10 @@ delete process.env.IMAGE_MODEL_FALLBACK;
 const lib = require("../api/_lib");
 const chain = lib.imageProviderChain();
 const edits = lib.editProviderChain();
-assert.strictEqual(chain[0].model, "gpt-image-2");
-assert.strictEqual(chain[0].quality, "high");
-assert.ok(chain.some(function(s){ return /grok-imagine/.test(s.model); }));
-assert.strictEqual(edits[0].model, "gpt-image-2");
+assert.ok(/grok-imagine/.test(chain[0].model));
+assert.strictEqual(chain[1].model, "gpt-image-2");
+assert.ok(/grok-imagine/.test(edits[0].model));
+assert.strictEqual(edits[1].model, "gpt-image-2");
 delete process.env.OPENAI_API_KEY;
 delete process.env.AI_GATEWAY_API_KEY;
 

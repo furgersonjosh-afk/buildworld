@@ -111,7 +111,7 @@ module.exports = async function handler(req, res){
         const status = e && e.status;
         const msg = String((e && e.message) || "fail").slice(0, 80);
         console.log("bw-image fail provider=" + step.creds.kind + " model=" + step.model + (isEdit ? " edit=1" : "") + " attempt=" + attempt + " status=" + status + " msg=" + msg);
-        const retryable = s === 0 && attempt === 1 && (!status || status === 429 || status >= 500);
+        const retryable = s === 0 && attempt === 1 && (status === 429);
         if(retryable) attempts = 2;
       }
     }
