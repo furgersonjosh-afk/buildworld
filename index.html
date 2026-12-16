@@ -2874,7 +2874,7 @@ const CAR_MODELS = {
   truck:     TEVY_MODEL("pickup-truck"),
   armored:   "assets/models/pickup-armored.glb",
   dump:      TEVY_MODEL("dump-truck"),
-  fire:      TEVY_MODEL("fuel-truck"),
+  fire:      TEVY_MODEL("pickup-truck"),
   monster:   TEVY_MODEL("pickup-truck"),
   tractor:   TEVY_MODEL("pickup-truck"),
   moto:      TEVY_MODEL("sport-motorcycle"),
@@ -3154,49 +3154,129 @@ function applyRiggedPose(rig, steerRad, wheelSpin, fTrav, rTrav, rollRad, lift){
   });
 }
 
+function farmTreadTexture(){
+  if(farmTreadTexture.tex) return farmTreadTexture.tex;
+  const cv = document.createElement("canvas");
+  cv.width = 256; cv.height = 64;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#141414";
+  g.fillRect(0, 0, 256, 64);
+  for(let i=0;i<14;i++){
+    g.fillStyle = i%2 ? "#2c2c2c" : "#3a3a3a";
+    const x = i*18;
+    g.beginPath();
+    g.moveTo(x+2, 6); g.lineTo(x+14, 6); g.lineTo(x+10, 30); g.lineTo(x+6, 30); g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(x+6, 34); g.lineTo(x+10, 34); g.lineTo(x+14, 58); g.lineTo(x+2, 58); g.closePath(); g.fill();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(10, 1);
+  farmTreadTexture.tex = tex;
+  return tex;
+}
+function farmWheel(r, width, x, z, big){
+  const wg = new THREE.Group();
+  const tread = new THREE.MeshStandardMaterial({map:farmTreadTexture(), color:0x222222, roughness:0.92});
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, width, 28), tread);
+  tire.rotation.x = Math.PI/2;
+  const side = new THREE.Mesh(new THREE.CylinderGeometry(r*0.86, r*0.86, width*0.72, 24), new THREE.MeshStandardMaterial({color:0x1a1a1a, roughness:0.85}));
+  side.rotation.x = Math.PI/2;
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(r*0.38, r*0.38, width+0.03, 16), new THREE.MeshStandardMaterial({color:0xf2c014, metalness:0.7, roughness:0.28}));
+  rim.rotation.x = Math.PI/2;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r*0.12, r*0.12, width+0.06, 12), new THREE.MeshStandardMaterial({color:0xdedede, metalness:0.8, roughness:0.2}));
+  hub.rotation.x = Math.PI/2;
+  wg.add(tire); wg.add(side); wg.add(rim); wg.add(hub);
+  if(big){
+    for(let i=0;i<8;i++){
+      const lug = new THREE.Mesh(new THREE.BoxGeometry(r*0.16, r*0.08, width*0.2), new THREE.MeshStandardMaterial({color:0xf2c014, metalness:0.6, roughness:0.3}));
+      const a = i/8*Math.PI*2;
+      lug.position.set(Math.cos(a)*r*0.22, 0, Math.sin(a)*r*0.22);
+      lug.lookAt(lug.position.x*2, 0, lug.position.z*2);
+      wg.add(lug);
+    }
+    const barMat = new THREE.MeshStandardMaterial({color:0x0c0c0c, roughness:0.96});
+    for(let i=0;i<16;i++){
+      const a = i/16*Math.PI*2;
+      [-1, 1].forEach(sd=>{
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(r*0.3, r*0.16, width*0.4), barMat);
+        bar.position.set(Math.cos(a)*r*0.94, Math.sin(a)*r*0.94, sd*width*0.24);
+        bar.rotation.z = a + sd*0.45;
+        wg.add(bar);
+      });
+    }
+  }
+  wg.position.set(x, r, z);
+  return wg;
+}
 function buildFarmTractor(){
   const g = new THREE.Group();
-  const green = new THREE.MeshStandardMaterial({color:0x1f7a32, metalness:0.35, roughness:0.42});
-  const yellow = new THREE.MeshStandardMaterial({color:0xf5c518, metalness:0.55, roughness:0.32});
-  const dark = new THREE.MeshStandardMaterial({color:0x1c1c1c, roughness:0.9});
-  const glass = new THREE.MeshStandardMaterial({color:0x9ec9e8, metalness:0.1, roughness:0.08, transparent:true, opacity:0.55});
-  const wheel = (r, width, x, z)=>{
-    const wg = new THREE.Group();
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, width, 22), dark);
-    tire.rotation.x = Math.PI/2;
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r*0.42, r*0.42, width+0.04, 12), yellow);
-    rim.rotation.x = Math.PI/2;
-    wg.add(tire); wg.add(rim);
-    wg.position.set(x, r, z);
-    return wg;
-  };
-  g.add(wheel(0.78, 0.42, -0.85, 0.95));
-  g.add(wheel(0.78, 0.42, -0.85, -0.95));
-  g.add(wheel(0.36, 0.2, 1.45, 0.72));
-  g.add(wheel(0.36, 0.2, 1.45, -0.72));
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.42, 1.15), green);
-  chassis.position.set(0.15, 0.95, 0); g.add(chassis);
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 0.85), green);
-  hood.position.set(0.85, 1.15, 0); g.add(hood);
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.55, 1.15), yellow);
-  nose.position.set(1.5, 0.7, 0); g.add(nose);
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 1.05), green);
-  cab.position.set(-0.15, 1.55, 0); g.add(cab);
-  const win = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.9), glass);
-  win.position.set(0.34, 1.65, 0); g.add(win);
-  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.85, 10), dark);
-  stack.position.set(0.55, 1.85, 0.28); g.add(stack);
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.7), dark);
-  seat.position.set(-0.15, 2.12, 0); g.add(seat);
+  const green = new THREE.MeshStandardMaterial({color:0x1c7a34, metalness:0.28, roughness:0.46});
+  const darkG = new THREE.MeshStandardMaterial({color:0x145c26, metalness:0.2, roughness:0.55});
+  const yellow = new THREE.MeshStandardMaterial({color:0xf2c014, metalness:0.45, roughness:0.35});
+  const black = new THREE.MeshStandardMaterial({color:0x161616, roughness:0.7, metalness:0.2});
+  const glass = new THREE.MeshStandardMaterial({color:0xb9d7ea, metalness:0.05, roughness:0.08, transparent:true, opacity:0.45});
+  const chrome = new THREE.MeshStandardMaterial({color:0xd5d8de, metalness:0.85, roughness:0.18});
+  g.add(farmWheel(0.86, 0.46, -0.72, 1.02, true));
+  g.add(farmWheel(0.86, 0.46, -0.72, -1.02, true));
+  g.add(farmWheel(0.38, 0.2, 1.62, 0.62, false));
+  g.add(farmWheel(0.38, 0.2, 1.62, -0.62, false));
+  const shape = new THREE.Shape();
+  shape.moveTo(1.85, 0.5);
+  shape.lineTo(1.7, 0.95);
+  shape.quadraticCurveTo(1.15, 1.42, 0.4, 1.28);
+  shape.lineTo(0.28, 1.85);
+  shape.lineTo(-0.55, 1.95);
+  shape.lineTo(-0.85, 1.2);
+  shape.lineTo(-1.45, 1.05);
+  shape.lineTo(-1.45, 0.62);
+  shape.lineTo(0.2, 0.55);
+  shape.lineTo(1.85, 0.5);
+  const bodyGeo = new THREE.ExtrudeGeometry(shape, {depth:0.92, bevelEnabled:true, bevelThickness:0.05, bevelSize:0.045, bevelSegments:2});
+  bodyGeo.translate(0, 0, -0.46);
+  const body = new THREE.Mesh(bodyGeo, green);
+  g.add(body);
+  [-1, 1].forEach(sd=>{
+    const fender = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.07, 8, 20, Math.PI), darkG);
+    fender.rotation.z = Math.PI;
+    fender.position.set(-0.72, 0.9, sd*0.72);
+    g.add(fender);
+  });
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.7), black);
+  grille.position.set(1.88, 0.78, 0); g.add(grille);
+  for(let i=0;i<5;i++){
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.62), chrome);
+    slat.position.set(1.93, 0.6 + i*0.09, 0); g.add(slat);
+  }
+  [-0.28, 0.28].forEach(z=>{
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshStandardMaterial({color:0xfff6d0, emissive:0xffe08a, emissiveIntensity:0.7}));
+    lamp.position.set(1.84, 1.05, z); g.add(lamp);
+  });
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.7, 12), black);
+  stack.position.set(0.35, 1.85, 0.32); g.add(stack);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), chrome);
+  cap.position.set(0.35, 2.22, 0.32); g.add(cap);
+  const seat = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), black);
+  seat.scale.set(1, 0.55, 0.85);
+  seat.position.set(-0.2, 1.55, 0); g.add(seat);
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 16), chrome);
+  wheel.position.set(0.15, 1.55, 0); g.add(wheel);
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.3, 10), black);
+  axle.rotation.x = Math.PI/2; axle.position.set(1.62, 0.38, 0); g.add(axle);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 1.25), yellow);
+  nose.position.set(1.7, 0.48, 0); g.add(nose);
   return g;
 }
 function dressMonsterTruck(m){
-  const lift = 0.55 / (m.scale.y || 1);
-  const flare = 0.22 / (m.scale.z || 1);
+  const sY = m.scale.y || 1;
+  const sZ = m.scale.z || 1;
+  const lift = 1.25 / sY;
+  const flare = 0.7 / sZ;
   m.traverse(o=>{
     if(!o.parent || !/^wheel_/i.test(o.name) || /^wheel_/i.test(o.parent.name)) return;
     const rear = /RL|RR/i.test(o.name);
-    o.scale.multiplyScalar(rear ? 1.95 : 1.72);
+    o.scale.set(1, 1, 1);
+    o.scale.multiplyScalar(rear ? 3.5 : 3.15);
     o.position.z += Math.sign(o.position.z || 1) * flare;
   });
   m.children.forEach(o=>{
@@ -3204,34 +3284,70 @@ function dressMonsterTruck(m){
     o.position.y += lift;
   });
 }
-function dressFireTruck(m){
+function dressFireEngine(m){
   const red = new THREE.Color("#c1121f");
+  let bed = null, cab = null;
   m.traverse(o=>{
+    if(o.name==="bed") bed = o;
+    if(o.name==="body") cab = o;
+    if(/bed|tailgate/i.test(o.name)) o.visible = false;
     if(!o.isMesh || !o.material) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     mats.forEach(mat=>{
       const n = ((mat.name||"") + " " + (o.name||"")).toLowerCase();
-      if(/glass|tyre|tire|rim|chrome|bolt|beacon|lamp|mirror|screen/.test(n)) return;
+      if(/glass|tyre|tire|rim|wheel|chrome|bolt|lamp|mirror|screen|caliper/.test(n)) return;
       if(mat.color) mat.color.copy(red);
-      if(mat.map) mat.map = null;
     });
   });
+  if(!bed) return;
   m.updateMatrixWorld(true);
-  const world = new THREE.Box3().setFromObject(m);
-  const min = m.worldToLocal(world.min.clone());
-  const max = m.worldToLocal(world.max.clone());
-  const len = max.x - min.x;
-  const white = new THREE.MeshStandardMaterial({color:0xf8fafc, metalness:0.4, roughness:0.35});
-  const lights = new THREE.MeshStandardMaterial({color:0xfff1f2, emissive:0xff2200, emissiveIntensity:1.6});
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.42), lights);
-  bar.position.set(min.x + len*0.22, max.y + 0.16, 0);
-  m.add(bar);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(len*0.55, 0.16, 0.04), white);
-  stripe.position.set(min.x + len*0.62, (min.y+max.y)*0.55, max.z + 0.02);
+  const bedBox = new THREE.Box3().setFromObject(bed);
+  const size = bedBox.getSize(new THREE.Vector3());
+  const center = bedBox.getCenter(new THREE.Vector3());
+  const local = m.worldToLocal(center.clone());
+  const s = Math.abs(m.scale.x) || 1;
+  const bodyLen = Math.max(0.4, size.x / s);
+  const bodyW = Math.max(0.4, size.z / s * 0.92);
+  const bodyH = Math.max(0.55, size.y / s * 1.8);
+  const redMat = new THREE.MeshStandardMaterial({color:red, metalness:0.35, roughness:0.42});
+  const white = new THREE.MeshStandardMaterial({color:0xf8fafc, metalness:0.25, roughness:0.4});
+  const dark = new THREE.MeshStandardMaterial({color:0x3a1014, roughness:0.55});
+  const lights = new THREE.MeshStandardMaterial({color:0xfff1f2, emissive:0xff2200, emissiveIntensity:1.5});
+  const body = new THREE.Mesh(new THREE.BoxGeometry(bodyLen, bodyH, bodyW), redMat);
+  body.position.copy(local);
+  body.position.y += bodyH * 0.15;
+  m.add(body);
+  const roof = body.position.y + bodyH * 0.5;
+  const dir = cab ? Math.sign(local.x - cab.position.x) || -1 : -1;
+  const stripe = new THREE.Mesh(
+    new THREE.BoxGeometry(bodyLen * 1.002, bodyH * 0.07, bodyW * 1.04),
+    new THREE.MeshStandardMaterial({color:0xf5c518, metalness:0.2, roughness:0.45})
+  );
+  stripe.position.set(local.x, body.position.y - bodyH * 0.18, local.z);
   m.add(stripe);
-  const ladder = new THREE.Mesh(new THREE.BoxGeometry(len*0.38, 0.1, 0.7), white);
-  ladder.position.set(min.x + len*0.62, max.y + 0.08, 0);
-  m.add(ladder);
+  [-1, 1].forEach(sd=>{
+    for(let i=0;i<3;i++){
+      const door = new THREE.Mesh(new THREE.BoxGeometry(bodyLen*0.24, bodyH*0.46, bodyW*0.045), dark);
+      door.position.set(local.x + dir * bodyLen * (i*0.28 - 0.28), body.position.y + bodyH*0.06, local.z + sd * (bodyW * 0.5 + bodyW * 0.02));
+      m.add(door);
+    }
+  });
+  const cabTop = cab ? cab.position.y : local.y;
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(bodyW*0.55, bodyH*0.1, bodyW*0.28), lights);
+  bar.position.set(cab ? cab.position.x : local.x - dir*bodyLen, Math.max(cabTop, roof) + bodyH*0.08, local.z);
+  m.add(bar);
+  const railH = bodyH * 0.28;
+  const railY = roof + bodyH * 0.1 + railH * 0.5;
+  [-bodyW*0.22, bodyW*0.22].forEach(z=>{
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(bodyLen*0.9, railH, bodyW*0.045), white);
+    rail.position.set(local.x, railY, local.z + z);
+    m.add(rail);
+  });
+  for(let i=0;i<7;i++){
+    const rung = new THREE.Mesh(new THREE.BoxGeometry(bodyLen*0.045, railH*0.55, bodyW*0.5), white);
+    rung.position.set(local.x + dir * bodyLen * (i/6 - 0.5) * 0.82, railY, local.z);
+    m.add(rung);
+  }
 }
 function placeModel(g,type,c,scene){
   if(type==="tractor"){
@@ -3296,11 +3412,11 @@ function placeModel(g,type,c,scene){
   let box=new THREE.Box3().setFromObject(m), size=box.getSize(new THREE.Vector3());
   const scale=(s.len)/(Math.max(size.x,size.z)||1);
   m.scale.setScalar(scale);
+  if(type==="monster") dressMonsterTruck(m);
+  if(type==="fire") dressFireEngine(m);
   box=new THREE.Box3().setFromObject(m);
   const ctr=box.getCenter(new THREE.Vector3());
   m.position.x-=ctr.x; m.position.z-=ctr.z; m.position.y-=box.min.y;
-  if(type==="monster") dressMonsterTruck(m);
-  if(type==="fire") dressFireTruck(m);
 
   if(isRiggedCrawler){
     attachRiggedAddons(nodes["Body_Shell"], c);
