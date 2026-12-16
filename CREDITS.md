@@ -19,6 +19,8 @@ Share screen, as the license requires. Custom Off-Road Outlaws rigs (Trail Crawl
 | Hot Hatch and other street cars | tevy hatchback, sedan, muscle, supercar, rally, police, SUV | [tevy.dev](https://tevy.dev) | CC0 1.0 |
 | Bikes and ATV | tevy sport/cruiser motorcycles, dirt bike, quad | tevy.dev | CC0 1.0 |
 | Some trucks | tevy pickup, dump, fuel truck, semi | tevy.dev | CC0 1.0 |
+| Fire truck | tevy fire engine (crew cab, locker body, turntable ladder) | [tevy.dev/models/fire-engine](https://tevy.dev/models/fire-engine) | CC0 1.0 |
+| Tractor | tevy farm tractor (glazed cab, lugged rear tyres) | [tevy.dev/models/farm-tractor](https://tevy.dev/models/farm-tractor) | CC0 1.0 |
 | Garage lighting | Poly Haven `autoshop_01` HDRI | [polyhaven.com](https://polyhaven.com/a/autoshop_01) | CC0 1.0 |
 | Garage floor, walls, diamond plate | Poly Haven `garage_floor`, `concrete_wall_008`, `metal_plate` | polyhaven.com | CC0 1.0 |
 

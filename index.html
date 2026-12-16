@@ -1404,7 +1404,7 @@ function carSpec3D(type){
     case "supercar":return {len:4.0,wid:1.86,bodyH:0.46,cabinH:0.34,cabinLen:1.35,cabinX:-0.1,wheelR:0.46,axleF:1.34,axleR:-1.3};
     case "muscle":  return {len:4.1,wid:1.80,bodyH:0.56,cabinH:0.46,cabinLen:1.55,cabinX:-0.15,wheelR:0.48,axleF:1.32,axleR:-1.3};
     case "police":  return {len:4.2,wid:1.84,bodyH:0.54,cabinH:0.46,cabinLen:1.60,cabinX:-0.10,wheelR:0.47,axleF:1.34,axleR:-1.32};
-    case "fire":    return {len:4.8,wid:2.05,bodyH:0.95,cabinH:0.78,cabinLen:1.25,cabinX:1.35,wheelR:0.52,axleF:1.60,axleR:-1.45,bed:true};
+    case "fire":    return {len:6.6,wid:2.35,bodyH:1.15,cabinH:0.9,cabinLen:1.7,cabinX:1.7,wheelR:0.52,axleF:2.15,axleR:-2.05,bed:true};
     case "crawler":   return {len:4.46,wid:2.34,bodyH:0.78,cabinH:0.64,cabinLen:1.36,cabinX:0.05,wheelR:0.48,axleF:1.42,axleR:-1.42,bed:true};
     case "bouncer":   return {len:4.42,wid:2.42,bodyH:0.74,cabinH:0.62,cabinLen:1.32,cabinX:0.02,wheelR:0.52,axleF:1.42,axleR:-1.42,bed:true};
     case "classic70": return {len:4.52,wid:2.30,bodyH:0.80,cabinH:0.64,cabinLen:1.15,cabinX:0.18,wheelR:0.49,axleF:1.42,axleR:-1.42,bed:true};
@@ -1416,11 +1416,11 @@ function carSpec3D(type){
     case "supra98":   return {len:4.38,wid:2.06,bodyH:0.46,cabinH:0.36,cabinLen:1.32,cabinX:-0.06,wheelR:0.40,axleF:1.42,axleR:-1.42,bed:false};
     case "nekoma18":  return {len:4.44,wid:2.10,bodyH:0.46,cabinH:0.36,cabinLen:1.35,cabinX:-0.02,wheelR:0.40,axleF:1.42,axleR:-1.42,bed:false};
     case "truck":   return {len:4.2,wid:1.92,bodyH:0.70,cabinH:0.62,cabinLen:1.30,cabinX:0.55,wheelR:0.52,axleF:1.36,axleR:-1.34,bed:true};
-    case "monster": return {len:4.3,wid:2.05,bodyH:0.80,cabinH:0.66,cabinLen:1.35,cabinX:0.30,wheelR:0.92,axleF:1.45,axleR:-1.45,bed:true};
+    case "monster": return {len:4.3,wid:2.7,bodyH:0.80,cabinH:0.66,cabinLen:1.35,cabinX:0.30,wheelR:1.15,axleF:1.45,axleR:-1.45,bed:true};
     case "armored": return {len:4.3,wid:1.95,bodyH:0.75,cabinH:0.64,cabinLen:1.30,cabinX:0.55,wheelR:0.54,axleF:1.36,axleR:-1.34,bed:true};
     case "dump":    return {len:4.6,wid:2.00,bodyH:0.85,cabinH:0.70,cabinLen:1.10,cabinX:1.30,wheelR:0.54,axleF:1.55,axleR:-1.4,bed:true};
     case "bigrig":  return {len:4.6,wid:2.00,bodyH:0.95,cabinH:0.80,cabinLen:1.20,cabinX:1.30,wheelR:0.52,axleF:1.55,axleR:-1.4,bed:true};
-    case "tractor": return {len:3.0,wid:1.66,bodyH:0.72,cabinH:0.62,cabinLen:1.10,cabinX:-0.3,wheelR:0.42,axleF:1.0,axleR:-1.0,bigRear:true};
+    case "tractor": return {len:3.9,wid:2.15,bodyH:1.05,cabinH:0.85,cabinLen:1.15,cabinX:-0.15,wheelR:0.72,axleF:1.15,axleR:-1.05,bigRear:true};
     case "moto":    return {len:2.6,wid:0.7,bodyH:0.42,cabinH:0,cabinLen:0,cabinX:0,wheelR:0.5, axleF:1.0, axleR:-1.0, moto:true};
     case "dirtbike":return {len:2.5,wid:0.7,bodyH:0.50,cabinH:0,cabinLen:0,cabinX:0,wheelR:0.56,axleF:1.05,axleR:-1.05,moto:true};
     case "sportbike":return{len:2.7,wid:0.7,bodyH:0.34,cabinH:0,cabinLen:0,cabinX:0,wheelR:0.44,axleF:1.15,axleR:-1.0, moto:true};
@@ -2874,9 +2874,9 @@ const CAR_MODELS = {
   truck:     TEVY_MODEL("pickup-truck"),
   armored:   "assets/models/pickup-armored.glb",
   dump:      TEVY_MODEL("dump-truck"),
-  fire:      TEVY_MODEL("pickup-truck"),
+  fire:      TEVY_MODEL("fire-engine"),
   monster:   TEVY_MODEL("pickup-truck"),
-  tractor:   TEVY_MODEL("pickup-truck"),
+  tractor:   TEVY_MODEL("farm-tractor"),
   moto:      TEVY_MODEL("sport-motorcycle"),
   dirtbike:  TEVY_MODEL("dirt-bike"),
   sportbike: TEVY_MODEL("sport-motorcycle"),
@@ -3154,207 +3154,38 @@ function applyRiggedPose(rig, steerRad, wheelSpin, fTrav, rTrav, rollRad, lift){
   });
 }
 
-function farmTreadTexture(){
-  if(farmTreadTexture.tex) return farmTreadTexture.tex;
-  const cv = document.createElement("canvas");
-  cv.width = 256; cv.height = 64;
-  const g = cv.getContext("2d");
-  g.fillStyle = "#141414";
-  g.fillRect(0, 0, 256, 64);
-  for(let i=0;i<14;i++){
-    g.fillStyle = i%2 ? "#2c2c2c" : "#3a3a3a";
-    const x = i*18;
-    g.beginPath();
-    g.moveTo(x+2, 6); g.lineTo(x+14, 6); g.lineTo(x+10, 30); g.lineTo(x+6, 30); g.closePath(); g.fill();
-    g.beginPath();
-    g.moveTo(x+6, 34); g.lineTo(x+10, 34); g.lineTo(x+14, 58); g.lineTo(x+2, 58); g.closePath(); g.fill();
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(10, 1);
-  farmTreadTexture.tex = tex;
-  return tex;
-}
-function farmWheel(r, width, x, z, big){
-  const wg = new THREE.Group();
-  const tread = new THREE.MeshStandardMaterial({map:farmTreadTexture(), color:0x222222, roughness:0.92});
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, width, 28), tread);
-  tire.rotation.x = Math.PI/2;
-  const side = new THREE.Mesh(new THREE.CylinderGeometry(r*0.86, r*0.86, width*0.72, 24), new THREE.MeshStandardMaterial({color:0x1a1a1a, roughness:0.85}));
-  side.rotation.x = Math.PI/2;
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(r*0.38, r*0.38, width+0.03, 16), new THREE.MeshStandardMaterial({color:0xf2c014, metalness:0.7, roughness:0.28}));
-  rim.rotation.x = Math.PI/2;
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r*0.12, r*0.12, width+0.06, 12), new THREE.MeshStandardMaterial({color:0xdedede, metalness:0.8, roughness:0.2}));
-  hub.rotation.x = Math.PI/2;
-  wg.add(tire); wg.add(side); wg.add(rim); wg.add(hub);
-  if(big){
-    for(let i=0;i<8;i++){
-      const lug = new THREE.Mesh(new THREE.BoxGeometry(r*0.16, r*0.08, width*0.2), new THREE.MeshStandardMaterial({color:0xf2c014, metalness:0.6, roughness:0.3}));
-      const a = i/8*Math.PI*2;
-      lug.position.set(Math.cos(a)*r*0.22, 0, Math.sin(a)*r*0.22);
-      lug.lookAt(lug.position.x*2, 0, lug.position.z*2);
-      wg.add(lug);
-    }
-    const barMat = new THREE.MeshStandardMaterial({color:0x0c0c0c, roughness:0.96});
-    for(let i=0;i<16;i++){
-      const a = i/16*Math.PI*2;
-      [-1, 1].forEach(sd=>{
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(r*0.3, r*0.16, width*0.4), barMat);
-        bar.position.set(Math.cos(a)*r*0.94, Math.sin(a)*r*0.94, sd*width*0.24);
-        bar.rotation.z = a + sd*0.45;
-        wg.add(bar);
-      });
-    }
-  }
-  wg.position.set(x, r, z);
-  return wg;
-}
-function buildFarmTractor(){
-  const g = new THREE.Group();
-  const green = new THREE.MeshStandardMaterial({color:0x1c7a34, metalness:0.28, roughness:0.46});
-  const darkG = new THREE.MeshStandardMaterial({color:0x145c26, metalness:0.2, roughness:0.55});
-  const yellow = new THREE.MeshStandardMaterial({color:0xf2c014, metalness:0.45, roughness:0.35});
-  const black = new THREE.MeshStandardMaterial({color:0x161616, roughness:0.7, metalness:0.2});
-  const glass = new THREE.MeshStandardMaterial({color:0xb9d7ea, metalness:0.05, roughness:0.08, transparent:true, opacity:0.45});
-  const chrome = new THREE.MeshStandardMaterial({color:0xd5d8de, metalness:0.85, roughness:0.18});
-  g.add(farmWheel(0.86, 0.46, -0.72, 1.02, true));
-  g.add(farmWheel(0.86, 0.46, -0.72, -1.02, true));
-  g.add(farmWheel(0.38, 0.2, 1.62, 0.62, false));
-  g.add(farmWheel(0.38, 0.2, 1.62, -0.62, false));
-  const shape = new THREE.Shape();
-  shape.moveTo(1.85, 0.5);
-  shape.lineTo(1.7, 0.95);
-  shape.quadraticCurveTo(1.15, 1.42, 0.4, 1.28);
-  shape.lineTo(0.28, 1.85);
-  shape.lineTo(-0.55, 1.95);
-  shape.lineTo(-0.85, 1.2);
-  shape.lineTo(-1.45, 1.05);
-  shape.lineTo(-1.45, 0.62);
-  shape.lineTo(0.2, 0.55);
-  shape.lineTo(1.85, 0.5);
-  const bodyGeo = new THREE.ExtrudeGeometry(shape, {depth:0.92, bevelEnabled:true, bevelThickness:0.05, bevelSize:0.045, bevelSegments:2});
-  bodyGeo.translate(0, 0, -0.46);
-  const body = new THREE.Mesh(bodyGeo, green);
-  g.add(body);
-  [-1, 1].forEach(sd=>{
-    const fender = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.07, 8, 20, Math.PI), darkG);
-    fender.rotation.z = Math.PI;
-    fender.position.set(-0.72, 0.9, sd*0.72);
-    g.add(fender);
-  });
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.7), black);
-  grille.position.set(1.88, 0.78, 0); g.add(grille);
-  for(let i=0;i<5;i++){
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.62), chrome);
-    slat.position.set(1.93, 0.6 + i*0.09, 0); g.add(slat);
-  }
-  [-0.28, 0.28].forEach(z=>{
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshStandardMaterial({color:0xfff6d0, emissive:0xffe08a, emissiveIntensity:0.7}));
-    lamp.position.set(1.84, 1.05, z); g.add(lamp);
-  });
-  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.7, 12), black);
-  stack.position.set(0.35, 1.85, 0.32); g.add(stack);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), chrome);
-  cap.position.set(0.35, 2.22, 0.32); g.add(cap);
-  const seat = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), black);
-  seat.scale.set(1, 0.55, 0.85);
-  seat.position.set(-0.2, 1.55, 0); g.add(seat);
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 16), chrome);
-  wheel.position.set(0.15, 1.55, 0); g.add(wheel);
-  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.3, 10), black);
-  axle.rotation.x = Math.PI/2; axle.position.set(1.62, 0.38, 0); g.add(axle);
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 1.25), yellow);
-  nose.position.set(1.7, 0.48, 0); g.add(nose);
-  return g;
-}
 function dressMonsterTruck(m){
-  const sY = m.scale.y || 1;
-  const sZ = m.scale.z || 1;
-  const lift = 1.25 / sY;
-  const flare = 0.7 / sZ;
+  const wheels = [];
   m.traverse(o=>{
     if(!o.parent || !/^wheel_/i.test(o.name) || /^wheel_/i.test(o.parent.name)) return;
-    const rear = /RL|RR/i.test(o.name);
-    o.scale.set(1, 1, 1);
-    o.scale.multiplyScalar(rear ? 3.5 : 3.15);
-    o.position.z += Math.sign(o.position.z || 1) * flare;
+    wheels.push(o);
   });
+  if(!wheels.length) return;
+  const parked = wheels.map(w=>({w:w, parent:w.parent}));
+  parked.forEach(p=>p.parent.remove(p.w));
+  m.updateMatrixWorld(true);
+  const bodyH = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).y || 1;
+  parked.forEach(p=>p.parent.add(p.w));
+  m.updateMatrixWorld(true);
+  const wheelH = new THREE.Box3().setFromObject(wheels[0]).getSize(new THREE.Vector3()).y || 0.2;
+  const mul = Math.max(1, (bodyH * 1.7) / wheelH);
+  const fl = wheels.find(w=>/FL/i.test(w.name));
+  const fr = wheels.find(w=>/FR/i.test(w.name));
+  const axis = (fl && fr && Math.abs(fl.position.x-fr.position.x) >= Math.abs(fl.position.z-fr.position.z)) ? "x" : "z";
+  const sY = Math.abs(m.scale.y) || 1;
+  wheels.forEach(o=>{
+    o.scale.multiplyScalar(mul);
+    const cur = o.position[axis];
+    o.position[axis] = cur + Math.sign(cur || 1) * Math.abs(cur) * 0.42;
+  });
+  const lift = (bodyH * 0.16) / sY;
   m.children.forEach(o=>{
     if(/^wheel_/i.test(o.name)) return;
     o.position.y += lift;
   });
 }
-function dressFireEngine(m){
-  const red = new THREE.Color("#c1121f");
-  let bed = null, cab = null;
-  m.traverse(o=>{
-    if(o.name==="bed") bed = o;
-    if(o.name==="body") cab = o;
-    if(/bed|tailgate/i.test(o.name)) o.visible = false;
-    if(!o.isMesh || !o.material) return;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    mats.forEach(mat=>{
-      const n = ((mat.name||"") + " " + (o.name||"")).toLowerCase();
-      if(/glass|tyre|tire|rim|wheel|chrome|bolt|lamp|mirror|screen|caliper/.test(n)) return;
-      if(mat.color) mat.color.copy(red);
-    });
-  });
-  if(!bed) return;
-  m.updateMatrixWorld(true);
-  const bedBox = new THREE.Box3().setFromObject(bed);
-  const size = bedBox.getSize(new THREE.Vector3());
-  const center = bedBox.getCenter(new THREE.Vector3());
-  const local = m.worldToLocal(center.clone());
-  const s = Math.abs(m.scale.x) || 1;
-  const bodyLen = Math.max(0.4, size.x / s);
-  const bodyW = Math.max(0.4, size.z / s * 0.92);
-  const bodyH = Math.max(0.55, size.y / s * 1.8);
-  const redMat = new THREE.MeshStandardMaterial({color:red, metalness:0.35, roughness:0.42});
-  const white = new THREE.MeshStandardMaterial({color:0xf8fafc, metalness:0.25, roughness:0.4});
-  const dark = new THREE.MeshStandardMaterial({color:0x3a1014, roughness:0.55});
-  const lights = new THREE.MeshStandardMaterial({color:0xfff1f2, emissive:0xff2200, emissiveIntensity:1.5});
-  const body = new THREE.Mesh(new THREE.BoxGeometry(bodyLen, bodyH, bodyW), redMat);
-  body.position.copy(local);
-  body.position.y += bodyH * 0.15;
-  m.add(body);
-  const roof = body.position.y + bodyH * 0.5;
-  const dir = cab ? Math.sign(local.x - cab.position.x) || -1 : -1;
-  const stripe = new THREE.Mesh(
-    new THREE.BoxGeometry(bodyLen * 1.002, bodyH * 0.07, bodyW * 1.04),
-    new THREE.MeshStandardMaterial({color:0xf5c518, metalness:0.2, roughness:0.45})
-  );
-  stripe.position.set(local.x, body.position.y - bodyH * 0.18, local.z);
-  m.add(stripe);
-  [-1, 1].forEach(sd=>{
-    for(let i=0;i<3;i++){
-      const door = new THREE.Mesh(new THREE.BoxGeometry(bodyLen*0.24, bodyH*0.46, bodyW*0.045), dark);
-      door.position.set(local.x + dir * bodyLen * (i*0.28 - 0.28), body.position.y + bodyH*0.06, local.z + sd * (bodyW * 0.5 + bodyW * 0.02));
-      m.add(door);
-    }
-  });
-  const cabTop = cab ? cab.position.y : local.y;
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(bodyW*0.55, bodyH*0.1, bodyW*0.28), lights);
-  bar.position.set(cab ? cab.position.x : local.x - dir*bodyLen, Math.max(cabTop, roof) + bodyH*0.08, local.z);
-  m.add(bar);
-  const railH = bodyH * 0.28;
-  const railY = roof + bodyH * 0.1 + railH * 0.5;
-  [-bodyW*0.22, bodyW*0.22].forEach(z=>{
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(bodyLen*0.9, railH, bodyW*0.045), white);
-    rail.position.set(local.x, railY, local.z + z);
-    m.add(rail);
-  });
-  for(let i=0;i<7;i++){
-    const rung = new THREE.Mesh(new THREE.BoxGeometry(bodyLen*0.045, railH*0.55, bodyW*0.5), white);
-    rung.position.set(local.x + dir * bodyLen * (i/6 - 0.5) * 0.82, railY, local.z);
-    m.add(rung);
-  }
-}
+
 function placeModel(g,type,c,scene){
-  if(type==="tractor"){
-    g.add(buildFarmTractor());
-    g.userData.modelKind = "built";
-    return;
-  }
   const s=carSpec3D(type);
   const m=scene.clone(true);
   // v20: the game drives along local +X. Third-party GLBs authored nose-along-Z
@@ -3393,7 +3224,7 @@ function placeModel(g,type,c,scene){
         } else if(mname==="Headlight_Emissive"){
           const lOn = (c.parts||[]).includes("lights") || type==="crawler";
           nm.emissiveIntensity = lOn ? 4.5 : 1.2;
-        } else if(!isRiggedCrawler){
+        } else if(!isRiggedCrawler && type!=="fire" && type!=="tractor"){
           const nml=(mname||"").toLowerCase();
           const skip=/glass|window|tire|tyre|rubber|rim|chrome|carbon|light|lamp|emiss|interior|seat|disc|brake|caliper|grille|grill|plastic|leather|trim|mirror|lens|badge|interior/.test(nml);
           const body=/paint|body|coat|lacquer|carpaint|exterior|shell|hood|door|bumper|fender|wing|spoiler/.test(nml);
@@ -3413,7 +3244,6 @@ function placeModel(g,type,c,scene){
   const scale=(s.len)/(Math.max(size.x,size.z)||1);
   m.scale.setScalar(scale);
   if(type==="monster") dressMonsterTruck(m);
-  if(type==="fire") dressFireEngine(m);
   box=new THREE.Box3().setFromObject(m);
   const ctr=box.getCenter(new THREE.Vector3());
   m.position.x-=ctr.x; m.position.z-=ctr.z; m.position.y-=box.min.y;
