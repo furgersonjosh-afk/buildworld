@@ -16,15 +16,22 @@ function scores(partial){
 }
 
 // Model picker
-assert.strictEqual(pickPreferredTextModel(["gpt-5-mini", "gpt-5", "gpt-4o-mini"]), "gpt-5-mini");
-assert.strictEqual(pickPreferredTextModel(["gpt-5", "gpt-4.1", "gpt-4o-mini"]), "gpt-5");
-assert.strictEqual(pickPreferredTextModel(["gpt-5-mini-2025-08-07", "gpt-4o-mini"]), "gpt-5-mini-2025-08-07");
-assert.strictEqual(pickPreferredTextModel(["gpt-5-nano", "gpt-4.1", "gpt-4o-mini"]), "gpt-4.1");
-assert.strictEqual(pickPreferredTextModel(["gpt-5-mini", "gpt-4o-mini"], "gpt-4o-mini"), "gpt-4o-mini"); // env honored if available
-assert.strictEqual(pickPreferredTextModel(["gpt-5-mini", "gpt-4o-mini"], "gpt-6.1-terra"), "gpt-5-mini"); // env ignored if missing
+assert.strictEqual(pickPreferredTextModel(["gpt-6.1-terra", "gpt-4o-mini"]), "gpt-6.1-terra");
+assert.strictEqual(pickPreferredTextModel(["gpt-5-search-api", "gpt-4.1", "gpt-4o-mini"]), "gpt-4.1");
+assert.strictEqual(pickPreferredTextModel(["gpt-6.1-terra-2026-06-01", "gpt-4o-mini"]), "gpt-6.1-terra-2026-06-01");
+assert.strictEqual(pickPreferredTextModel(["gpt-5-mini", "gpt-4o-mini"]), "gpt-4o-mini");
+assert.strictEqual(pickPreferredTextModel(["gpt-6.1-terra", "gpt-6-luna"], "gpt-6-luna"), "gpt-6-luna");
+assert.strictEqual(pickPreferredTextModel(["gpt-5-search-api", "gpt-5-mini"]), TEXT_MODEL_FALLBACK);
 assert.strictEqual(pickPreferredTextModel(["gpt-4o-mini"]), "gpt-4o-mini");
 assert.strictEqual(pickPreferredTextModel([]), TEXT_MODEL_FALLBACK);
-assert.ok(PREFERRED_TEXT_MODELS[0] === "gpt-5-mini");
+assert.ok(PREFERRED_TEXT_MODELS[0] === "gpt-6.1-terra");
+process.env.OPENAI_API_KEY = "sk-test-not-a-real-key";
+delete process.env.OPENAI_IMAGE_MODEL;
+const chain = require("../api/_lib").imageProviderChain();
+assert.strictEqual(chain[0].model, "gpt-image-2.6-sunburst");
+assert.strictEqual(chain[0].quality, "high");
+assert.ok(chain.some(function(s){ return s.model === "gpt-image-2.6-flare"; }));
+delete process.env.OPENAI_API_KEY;
 
 // Night-race-like: official flagged true, modest violence, no graphic/sexual
 const race = decisionFromModeration({

@@ -149,6 +149,7 @@ async function streamOnce(creds, payload, res, req, onMeta){
   let buf = "";
   let text = "";
   let toolDraw = false;
+  const toolNames = {};
   let usage = null;
   let model = creds.textModel;
   while(true){
@@ -172,8 +173,11 @@ async function streamOnce(creds, payload, res, req, onMeta){
       }
       const calls = delta.tool_calls || [];
       for(const tc of calls){
-        const name = (tc && tc.function && tc.function.name) || tc.name || "";
-        if(name === "request_picture" || (tc.function && tc.function.arguments)) toolDraw = true;
+        if(!tc) continue;
+        const idx = (tc.index == null) ? 0 : tc.index;
+        const name = (tc.function && tc.function.name) || tc.name || "";
+        if(name) toolNames[idx] = (toolNames[idx] || "") + name;
+        if(toolNames[idx] === "request_picture") toolDraw = true;
       }
       if(ev.usage) usage = ev.usage;
       if(ev.model) model = ev.model;
@@ -271,6 +275,7 @@ module.exports = async function handler(req, res){
   const messages = buildMessages(history, homework, body.playerName);
   const wantStream = !!body.stream;
   let lastErr = null;
+  let sseOpen = false;
 
   for(const creds of providers){
     try{
@@ -289,16 +294,24 @@ module.exports = async function handler(req, res){
       const extra = { "X-BW-Text-Provider": creds.kind, "X-BW-Model": creds.textModel, "Set-Cookie": cookies };
 
       if(wantStream){
-        res.writeHead(200, sseHeaders(req, extra));
-        if(typeof res.flushHeaders === "function") res.flushHeaders();
+        if(!sseOpen){
+          res.writeHead(200, sseHeaders(req, extra));
+          if(typeof res.flushHeaders === "function") res.flushHeaders();
+          sseOpen = true;
+        }
         let result;
         try{
           result = await streamOnce(creds, payload, res, req);
         }catch(e){
-          // Non-stream fallback into the same SSE pipe if stream fails mid-way with no text
-          const once = await completeOnce(creds, Object.assign({}, payload, { stream: false, stream_options: undefined }));
-          result = once;
-          if(once.text) writeSse(res, { delta: once.text });
+          lastErr = e;
+          try{
+            const once = await completeOnce(creds, Object.assign({}, payload, { stream: false, stream_options: undefined }));
+            result = once;
+            if(once.text) writeSse(res, { delta: once.text });
+          }catch(e2){
+            lastErr = e2;
+            continue;
+          }
         }
         const flagged = stripWantPictureFlag(result.text || "");
         let text = flagged.text;
@@ -307,8 +320,6 @@ module.exports = async function handler(req, res){
         }
         if(!text){
           lastErr = new Error("empty reply");
-          writeSse(res, { error: "empty" });
-          res.end();
           continue;
         }
         console.log("bw-chat provider=" + creds.kind + " model=" + creds.textModel + (alreadyDraw || result.toolDraw || flagged.draw ? " draw=1" : "") + " stream=1");
@@ -352,6 +363,10 @@ module.exports = async function handler(req, res){
     }catch(e){
       lastErr = e;
     }
+  }
+  if(sseOpen){
+    writeSse(res, { error: "I couldn't reach the AI right now. Please try again in a little bit.", done: true });
+    return res.end();
   }
   return send(res, 502, { error: "I couldn't reach the AI right now. Please try again in a little bit." }, req);
 };

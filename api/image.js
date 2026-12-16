@@ -67,7 +67,7 @@ module.exports = async function handler(req, res){
   let lastErr = null;
   for(let s = 0; s < chain.length; s++){
     const step = chain[s];
-    const attempts = (s === 0) ? 2 : 1; // retry the first provider once, then fall through
+    let attempts = 1;
     for(let attempt = 1; attempt <= attempts; attempt++){
       try{
         const hit = isEdit
@@ -78,7 +78,8 @@ module.exports = async function handler(req, res){
               model: step.model,
               quality: step.quality,
               prompt: safePrompt,
-              imageDataUrl: sourceImage
+              imageDataUrl: sourceImage,
+              timeout: step.timeout
             })
           : await generateImage({
               key: step.creds.key,
@@ -86,7 +87,8 @@ module.exports = async function handler(req, res){
               kind: step.creds.kind,
               model: step.model,
               quality: step.quality,
-              prompt: safePrompt
+              prompt: safePrompt,
+              timeout: step.timeout
             });
         if(isEdit){
           const outMod = await moderateInput("edited picture", hit.image);
@@ -109,6 +111,8 @@ module.exports = async function handler(req, res){
         const status = e && e.status;
         const msg = String((e && e.message) || "fail").slice(0, 80);
         console.log("bw-image fail provider=" + step.creds.kind + " model=" + step.model + (isEdit ? " edit=1" : "") + " attempt=" + attempt + " status=" + status + " msg=" + msg);
+        const retryable = s === 0 && attempt === 1 && (!status || status === 429 || status >= 500);
+        if(retryable) attempts = 2;
       }
     }
   }
