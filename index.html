@@ -6564,7 +6564,7 @@ function start3DChapterMode(initialIdx, initialContract){
   const stage = $("#ch3dstage");
   const w = Math.max(1, window.innerWidth || stage.clientWidth || 320), h = Math.max(1, window.innerHeight || stage.clientHeight || 240);
 
-  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, logarithmicDepthBuffer:true});
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
   renderer.setSize(w, h, false);
   renderer.shadowMap.enabled = true;
@@ -6864,7 +6864,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     fourWD: true, lowGear: false, diffLock: false, winchActive: false, xrayOn: false, jbeamOn: false, slowMo: false, engineRunning: true,
     anchorPos: new THREE.Vector3(12.5, 1.4, 8.8),
     input: {gas:false, rev:false, left:false, right:false, nitro:false}, cruiseGas: false, _gasPid: null,
-    rideableMeshes: [], analyticRamps: [], obstacleColliders: [], boxColliders: [], trees: [],
+    rideableMeshes: [], driveDecks: [], analyticRamps: [], obstacleColliders: [], boxColliders: [], trees: [],
     smashables: [], crushCars: [], mudZones: [], mudParticles: [], dustParticles: [], mudRipples: [],
     carWashBays: [], washBrushes: [], trackPoints: [], trackGates: [],
     rivals: [], trailers: [], hitchedTrailer: null, dropZonePos: new THREE.Vector3(38, 0, -18),
@@ -7617,17 +7617,18 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     });
     return out;
   };
-  const _v20StreetPlanes = (rects, tex, y0, tint)=>{
+  const _v20StreetPlanes = (rects, tex, y0, tint, flat)=>{
     // Long-axis aligned road planes with per-street texture repeat (textures shared, cloned only for repeat)
     rects.forEach((r, k)=>{
       const w = r[1] - r[0], d = r[3] - r[2], alongX = w > d;
       const len = alongX ? w : d, wid = alongX ? d : w;
       const t = tex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, Math.max(1, Math.round(len / (wid*0.85))));
-      const mat = new THREE.MeshStandardMaterial({map:t, color:tint || 0xffffff, roughness:0.66, metalness:0.08, polygonOffset:true, polygonOffsetFactor:-1 - (k%3), polygonOffsetUnits:-1 - (k%3)});
+      const off = flat ? (alongX ? -2 : -5) : (-1 - (k%3));
+      const mat = new THREE.MeshStandardMaterial({map:t, color:tint || 0xffffff, roughness:0.66, metalness:0.08, polygonOffset:true, polygonOffsetFactor:off, polygonOffsetUnits:off});
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(wid, len), mat);
       pl.rotation.x = -Math.PI/2;
       if(alongX) pl.rotation.z = -Math.PI/2;
-      pl.position.set((r[0]+r[1])/2, y0 + (alongX ? 0.02 : 0.055), (r[2]+r[3])/2);
+      pl.position.set((r[0]+r[1])/2, flat ? y0 : y0 + (alongX ? 0.02 : 0.055), (r[2]+r[3])/2);
       pl.receiveShadow = true;
       parkGroup.add(pl);
     });
@@ -7652,7 +7653,9 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const G = CITY_GRID_V20, rnd = _v20Rng(5150);
     const stats = {buildings:0, lamps:0, streets:G.rects.length, cells:0};
     const roadTex = _v20Tex("city_road");
-    _v20StreetPlanes(G.rects, roadTex, 0.024);
+    _v20StreetPlanes(G.rects, roadTex, 0.08, 0xffffff, true);
+    CH3D.driveDecks = CH3D.driveDecks || [];
+    G.rects.forEach(r => CH3D.driveDecks.push({x0:r[0], x1:r[1], z0:r[2], z1:r[3], lift:0.09}));
     const isLotOrMud = (c)=>{
       for(const cw of CAR_WASH_LOTS){
         if(c[1] > cw.apronX0 - 2 && c[0] < cw.apronX1 + 2 && c[3] > Math.min(cw.apronZ0, cw.wz - cw.lotD/2) - 2 && c[2] < cw.apronZ1 + 2) return true;
@@ -7666,6 +7669,14 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       swCells.forEach(c=>boxes.push({x0:c[0], x1:c[1], z0:c[2], z1:c[3], y0:-0.05, y1:0.09, col:pad, plain:true}));
       const m = new THREE.Mesh(_v20Merged(boxes, 4, 4), walkMat); m.receiveShadow = true; parkGroup.add(m); }
     _v20Sidewalks(swCells, 2.6, 0.12, 0xc7cbd1, walkMat);
+    swCells.forEach(c => {
+      const sw = 2.6, x0 = c[0], x1 = c[1], z0 = c[2], z1 = c[3];
+      CH3D.driveDecks.push({x0:x0, x1:x1, z0:z0, z1:z0+sw, lift:0.13});
+      CH3D.driveDecks.push({x0:x0, x1:x1, z0:z1-sw, z1:z1, lift:0.13});
+      CH3D.driveDecks.push({x0:x0, x1:x0+sw, z0:z0+sw, z1:z1-sw, lift:0.13});
+      CH3D.driveDecks.push({x0:x1-sw, x1:x1, z0:z0+sw, z1:z1-sw, lift:0.13});
+      CH3D.driveDecks.push({x0:x0+sw, x1:x1-sw, z0:z0+sw, z1:z1-sw, lift:0.10});
+    });
     stats.cells = swCells.length;
 
     const pal = [0x9b4a3a,0xb08968,0x8d99ae,0x6c757d,0xd4c4a8,0x7a9cc6,0x5e81ac,0xc9b79c,0xa3b18a,0xe9d8a6,0x9c6644,0x84a59d,0xbfc0c0,0x6d597a,0xe5989b,0x52796f];
@@ -7771,6 +7782,15 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     _v20StreetPlanes(TG.streets.map(s=>s.slice(0,4)), dirt, 0.045, 0xd8b98c);
     const woodMat = new THREE.MeshStandardMaterial({map:_v20Tex("wood_grain"), vertexColors:true, color:0xffffff, roughness:0.85, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2});
     _v20Sidewalks(TG.cells, 2.4, 0.09, 0xb7865a, woodMat);
+    CH3D.driveDecks = CH3D.driveDecks || [];
+    TG.streets.forEach(s => CH3D.driveDecks.push({x0:s[0], x1:s[1], z0:s[2], z1:s[3], lift:0.07}));
+    TG.cells.forEach(c => {
+      const sw = 2.4, x0 = c[0], x1 = c[1], z0 = c[2], z1 = c[3];
+      CH3D.driveDecks.push({x0:x0, x1:x1, z0:z0, z1:Math.min(z1, z0+sw), lift:0.11});
+      CH3D.driveDecks.push({x0:x0, x1:x1, z0:Math.max(z0, z1-sw), z1:z1, lift:0.11});
+      CH3D.driveDecks.push({x0:x0, x1:Math.min(x1, x0+sw), z0:z0+sw, z1:z1-sw, lift:0.11});
+      CH3D.driveDecks.push({x0:Math.max(x0, x1-sw), x1:x1, z0:z0+sw, z1:z1-sw, lift:0.11});
+    });
     const pal = [0xc0392b,0x2e86ab,0xf6c85f,0x6fb07f,0xffffff,0xe8a87c,0x8e7dbe,0x5fa8d3,0xd35400,0xf4e1c1,0x7fb069,0xc97b84];
     const names = [["DUSTY'S DINER","PIE • COFFEE • EGGS"],["IRON HORSE TIRES","MUD TIRES & LIFTS"],["TRAILHEAD BANK","EST. 1889"],["POST OFFICE","U.S. MAIL"],["BAIT & TACKLE","WORMS • LURES • ICE"],["MESA HARDWARE","NUTS • BOLTS • ROPE"],["COWPOKE CINEMA","DOUBLE FEATURE"],["SADDLE SHOP","LEATHER & SPURS"],["FIRE HOUSE No.1","VOLUNTEER CREW"],["SODA FOUNTAIN","FLOATS & SHAKES"]];
     const bodies = [], sidings = [], trims = [], signs = [];
@@ -7945,43 +7965,24 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     if(dx*dx + dz*dz < rr*rr) return CH3D;
     return null;
   };
-  // Push a truck centre out of every solid collider (same padding as the player truck). Returns true if it touched.
+  // Push the rival's real footprint out of the world, then out of the other trucks. Returns the last contact, or null.
   const _rivalResolve = (rv)=>{
-    let touched = false;
-    const tR = 0.72;
-    for(const ob of CH3D.obstacleColliders){
-      const dx = rv.x - ob.x, dz = rv.z - ob.z, d = Math.hypot(dx, dz), minD = tR + ob.r;
-      if(d < minD){
-        const nx = d > 0.001 ? dx/d : 1, nz = d > 0.001 ? dz/d : 0;
-        rv.x = ob.x + nx*(minD + 0.05); rv.z = ob.z + nz*(minD + 0.05); touched = true;
-      }
-    }
-    for(const bc of CH3D.boxColliders){
-      const dx = rv.x - bc.cx, dz = rv.z - bc.cz;
-      const lx = dx*bc.cos - dz*bc.sin, lz = dx*bc.sin + dz*bc.cos;
-      const padX = bc.hx + 0.55, padZ = bc.hz + 0.55;
-      if(Math.abs(lx) < padX && Math.abs(lz) < padZ){
-        let nlx = lx, nlz = lz;
-        if(padX - Math.abs(lx) < padZ - Math.abs(lz)) nlx = (lx >= 0 ? padX + 0.05 : -padX - 0.05);
-        else nlz = (lz >= 0 ? padZ + 0.05 : -padZ - 0.05);
-        rv.x = bc.cx + nlx*bc.cos + nlz*bc.sin;
-        rv.z = bc.cz - nlx*bc.sin + nlz*bc.cos;
-        touched = true;
-      }
-    }
-    for(const t of CH3D.trees){
-      const dx = rv.x - t.x, dz = rv.z - t.z, d = Math.hypot(dx, dz), minD = tR + t.trunkR;
-      if(d < minD){
-        const nx = d > 0.001 ? dx/d : 1, nz = d > 0.001 ? dz/d : 0;
-        rv.x = t.x + nx*(minD + 0.05); rv.z = t.z + nz*(minD + 0.05); touched = true;
-      }
-    }
+    const solved = resolveVehiclePose(rv.x, rv.z, rv.heading, rv.halfL || 2.1, rv.halfW || 1.0);
+    rv.x = solved.x; rv.z = solved.z;
+    let hit = solved.contacts.length ? solved.contacts[solved.contacts.length - 1] : null;
+    const bump = (ox, oz, minD)=>{
+      const dx = rv.x - ox, dz = rv.z - oz, d = Math.hypot(dx, dz);
+      if(d >= minD || d < 0.001) return;
+      const nx = dx/d, nz = dz/d;
+      rv.x = ox + nx*minD; rv.z = oz + nz*minD;
+      hit = {nx:nx, nz:nz, label:"truck"};
+    };
     for(const o of CH3D.rivals){
       if(o === rv || o.wrecked) continue;
-      const dx = rv.x - o.x, dz = rv.z - o.z, d = Math.hypot(dx, dz);
-      if(d < 2.15 && d > 0.001){ rv.x = o.x + dx/d*2.2; rv.z = o.z + dz/d*2.2; touched = true; }
+      bump(o.x, o.z, (rv.halfL || 2.1) * 0.55 + (o.halfL || 2.1) * 0.55);
     }
-    return touched;
+    bump(CH3D.x, CH3D.z, (rv.halfL || 2.1) * 0.5 + 1.35);
+    return hit;
   };
   const _rivalRespawn = (rv)=>{
     const P = _TRACK_LUT, n = P.length;
@@ -7993,7 +7994,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
       rv.vel = Math.max(4, rv.baseSpeed * 0.45);
       rv.pitch = 0; rv.roll = 0;
       const gy = getExactTerrainHeight(CHAPTERS_3D[CH3D.chIdx].mode, x, z);
-      rv.y = sampleWheelHeight3D(CHAPTERS_3D[CH3D.chIdx].mode, x, z, gy + 4, true);
+      rv.y = sampleWheelHeight3D(CHAPTERS_3D[CH3D.chIdx].mode, x, z, gy, true);
       if(!Number.isFinite(rv.y)) rv.y = gy;
       rv.revT = 0; rv.stuckT = 0; rv.unstuck = 0; rv.respawns++;
       rv.chkX = x; rv.chkZ = z;
@@ -8067,24 +8068,40 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     }
     rv.x += Math.cos(rv.heading) * rv.vel * dt;
     rv.z -= Math.sin(rv.heading) * rv.vel * dt;
-    if(_rivalResolve(rv)){ rv.vel *= 0.6; rv.touches++; }
+    const hit = _rivalResolve(rv);
+    if(hit){
+      const sl = slideSpeed(rv.vel, rv.heading, hit.nx, hit.nz);
+      rv.vel = sl.speed;
+      if(sl.impact > 1.2) rv.touches++;
+      // Peel off a wall instead of idling against it until the stuck timer fires.
+      if(sl.impact > 0.6 && rv.vel < 3.5 && rv.revT <= 0){
+        let tx = -hit.nz, tz = hit.nx;
+        const fx = Math.cos(rv.heading), fz = -Math.sin(rv.heading);
+        if(tx*fx + tz*fz < 0){ tx = -tx; tz = -tz; }
+        const want = Math.atan2(-tz, tx);
+        let turn = want - rv.heading;
+        while(turn > Math.PI) turn -= Math.PI*2;
+        while(turn < -Math.PI) turn += Math.PI*2;
+        rv.heading += Math.max(-2.4*dt, Math.min(2.4*dt, turn));
+        if(rv.vel < 3.2) rv.vel = 3.2;
+      }
+    }
     rv.speed = Math.abs(rv.vel);
 
-    // 4) Stay on the road. Sample from above so a low reading cannot pull the bot through the mesh.
+    // 4) Stay on the surface the wheels are actually touching. Never inherit a deck several meters overhead.
     const cH = Math.cos(rv.heading), sH = Math.sin(rv.heading);
-    const roadY = getExactTerrainHeight(mode, rv.x, rv.z);
-    const probe = (Number.isFinite(rv.y) ? Math.max(rv.y, roadY) : roadY) + 6;
+    const roadY = getExactTerrainHeight(mode, rv.x, rv.z) + driveSurfaceLift(rv.x, rv.z);
+    const probe = Number.isFinite(rv.y) ? rv.y : roadY;
     const S = (ax, az)=>sampleWheelHeight3D(mode, rv.x + ax*cH + az*sH, rv.z - ax*sH + az*cH, probe, true);
     const hFL = S(1.2, -0.7), hFR = S(1.2, 0.7), hRL = S(-1.2, -0.7), hRR = S(-1.2, 0.7), hC = S(0, 0);
     const hs = [hFL, hFR, hRL, hRR, hC].filter(function(v){ return Number.isFinite(v); }).sort(function(a,b){ return a-b; });
     const mid = hs.length ? hs[Math.floor(hs.length/2)] : roadY;
-    let nextY = Math.max(mid, Number.isFinite(hC) ? hC - 0.05 : roadY, roadY - 0.15);
+    let nextY = Math.max(mid, Number.isFinite(hC) ? hC : roadY, roadY);
     if(!Number.isFinite(nextY)) nextY = roadY;
-    if(Number.isFinite(rv.y) && nextY < rv.y - 2.2){
-      _rivalRespawn(rv);
-      return;
-    }
-    rv.y = nextY;
+    // Lost a high surface (viaduct edge, ramp lip): plant on the road instead of falling through the air.
+    if(Number.isFinite(rv.y) && rv.y > nextY + 0.85) nextY = Math.max(nextY, roadY);
+    if(nextY < roadY) nextY = roadY;
+    rv.y = nextY + 0.02;
     rv.groundC = Number.isFinite(hC) ? hC : nextY;
     const kk = Math.min(1, dt*8);
     const pitchT = Math.atan2((hFL + hFR) - (hRL + hRR), 2*2.4);
@@ -8128,6 +8145,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     window.CH3D_GRID_STATS = null;
     while(parkGroup.children.length) parkGroup.remove(parkGroup.children[0]);
     CH3D.rideableMeshes = [];
+    CH3D.driveDecks = [];
     CH3D.analyticRamps = [];
     CH3D.obstacleColliders = [];
     CH3D.boxColliders = [];
@@ -8154,8 +8172,7 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const mZonesForCol = getMudZonesForMode(mode);
     for(let i=0;i<pos.count;i++){
       const vx = pos.getX(i), vz = pos.getZ(i);
-      let hy = evalChapterTerrainY(mode, vx, vz);
-      if(mode === "nightcity" && Math.abs(vx) < 250 && Math.abs(vz) < 200) hy = -0.55;
+      const hy = evalChapterTerrainY(mode, vx, vz);
       pos.setY(i, hy);
       const shade = Math.max(0.74, Math.min(1.14, 0.90 + 0.14*Math.sin(vx*0.08)*Math.cos(vz*0.08) + Math.min(0.18, hy*0.03)));
       let rC = shade * 0.78, gC = shade * 0.96, bC = shade * 0.74;
@@ -8922,8 +8939,8 @@ window.updateTruckVisualMud = function(carHolder, mudLevel){
     const ch = CHAPTERS_3D[CH3D.chIdx] || CHAPTERS_3D[0];
     CH3D.x += Math.cos(CH3D.heading)*3.5;
     CH3D.z -= Math.sin(CH3D.heading)*3.5;
-    CH3D.y = getExactTerrainHeight(ch.mode, CH3D.x, CH3D.z);
-    CH3D.vy = 0; CH3D.mudSink = 0; CH3D.airborne = false; CH3D.pitch = 0; CH3D.roll = 0; CH3D.speed = 0;
+    CH3D.y = sampleWheelHeight3D(ch.mode, CH3D.x, CH3D.z, 1, true);
+    CH3D.vy = 0; CH3D.mudSink = 0; CH3D.airborne = false; CH3D.pitch = 0; CH3D.roll = 0; CH3D.speed = 0; CH3D._blockT = 0;
     SFX.buy();
     showMsg("🔄 RIG RECOVERED & PLANTED ON TRAIL!", 900);
   };
@@ -8950,13 +8967,185 @@ function stop3DChapterMode(){
 }
 
 
+// Footprint of the driven vehicle in its own plane (forward X, right Z).
+function vehicleExtents(spec){
+  if(spec && spec.moto) return {hL:0.95, hW:0.34};
+  if(spec && spec.quad) return {hL:1.2, hW:0.64};
+  const len = (spec && spec.len) ? spec.len : 4.2;
+  const wid = (spec && spec.wid) ? spec.wid : 1.9;
+  return {hL:Math.max(1.25, len * 0.49), hW:Math.max(0.52, wid * 0.46)};
+}
+// Keep the rotated nose/tail from digging into the road. On a ramp the wheels already follow the slope.
+function bodyClearanceY(spec, pitch, roll, onRamp){
+  // Small gap so the belly and front wing sit on the surface instead of z-fighting through it.
+  // Pitch already follows the grade, so this is not a slope correction.
+  return onRamp ? 0.02 : 0.035;
+}
+// Extra height where a paved deck (city street, sidewalk, town boardwalk) sits above the terrain.
+function driveSurfaceLift(x, z){
+  const decks = (typeof CH3D !== "undefined" && CH3D && CH3D.driveDecks) ? CH3D.driveDecks : null;
+  if(!decks || !decks.length) return 0;
+  let lift = 0;
+  for(let i=0;i<decks.length;i++){
+    const d = decks[i];
+    if(x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1 && d.lift > lift) lift = d.lift;
+  }
+  return lift;
+}
+// Remove only the velocity component aimed into a wall. A glancing hit keeps its speed.
+function slideSpeed(speed, velHeading, nx, nz){
+  const n2 = nx*nx + nz*nz;
+  if(n2 < 1e-6) return {speed:speed, impact:0};
+  const inv = 1 / Math.sqrt(n2);
+  nx *= inv; nz *= inv;
+  const c = Math.cos(velHeading), s = Math.sin(velHeading);
+  const vx = c * speed, vz = -s * speed;
+  const into = vx*nx + vz*nz;
+  if(into >= -0.04) return {speed:speed, impact:0};
+  const impact = -into;
+  let vx2 = vx - nx*into, vz2 = vz - nz*into;
+  if(impact > 9){ vx2 += nx * impact * 0.12; vz2 += nz * impact * 0.12; }
+  return {speed: vx2*c + vz2*(-s), impact:impact};
+}
+function _pushCircle(px, pz, cH, sH, hL, hW, ox, oz, rad){
+  const dx = ox - px, dz = oz - pz;
+  const lx = dx*cH - dz*sH;
+  const lz = dx*sH + dz*cH;
+  const clx = Math.max(-hL, Math.min(hL, lx));
+  const clz = Math.max(-hW, Math.min(hW, lz));
+  const oxl = lx - clx, ozl = lz - clz;
+  const dist = Math.hypot(oxl, ozl);
+  const skin = rad + 0.06;
+  if(dist >= skin) return null;
+  let nlx, nlz, pen;
+  if(dist <= 0.0008){
+    const pxn = (hL + rad) - Math.abs(lx);
+    const pzn = (hW + rad) - Math.abs(lz);
+    if(pxn < pzn){ nlx = lx >= 0 ? -1 : 1; nlz = 0; pen = pxn + 0.06; }
+    else { nlx = 0; nlz = lz >= 0 ? -1 : 1; pen = pzn + 0.06; }
+  } else {
+    nlx = -oxl / dist; nlz = -ozl / dist;
+    pen = skin - dist;
+  }
+  if(pen > 2.4) pen = 2.4;
+  const wx = nlx*cH + nlz*sH;
+  const wz = -nlx*sH + nlz*cH;
+  return {x:px + wx*pen, z:pz + wz*pen, nx:wx, nz:wz, pen:pen};
+}
+function _pushBox(px, pz, cH, sH, hL, hW, bc){
+  const F = [cH, -sH], R = [sH, cH];
+  const A = [bc.cos, -bc.sin], B = [bc.sin, bc.cos];
+  const delta = [px - bc.cx, pz - bc.cz];
+  const axes = [F, R, A, B];
+  let minPen = Infinity, nx = 0, nz = 1;
+  for(let i=0;i<4;i++){
+    const ax = axes[i];
+    const dist = delta[0]*ax[0] + delta[1]*ax[1];
+    const rCar = hL*Math.abs(F[0]*ax[0] + F[1]*ax[1]) + hW*Math.abs(R[0]*ax[0] + R[1]*ax[1]);
+    const rBox = bc.hx*Math.abs(A[0]*ax[0] + A[1]*ax[1]) + bc.hz*Math.abs(B[0]*ax[0] + B[1]*ax[1]);
+    const overlap = rCar + rBox - Math.abs(dist);
+    if(overlap <= 0) return null;
+    if(overlap < minPen){
+      minPen = overlap;
+      const sgn = dist < 0 ? -1 : 1;
+      nx = ax[0]*sgn; nz = ax[1]*sgn;
+    }
+  }
+  const n2 = nx*nx + nz*nz || 1;
+  const inv = 1 / Math.sqrt(n2);
+  nx *= inv; nz *= inv;
+  const pen = Math.min(2.4, minPen + 0.05);
+  return {x:px + nx*pen, z:pz + nz*pen, nx:nx, nz:nz, pen:pen};
+}
+// Push an oriented vehicle footprint out of trunks, poles, buildings, fences and parked trailers.
+function resolveVehiclePose(px, pz, heading, hL, hW){
+  const contacts = [];
+  if(!CH3D) return {x:px, z:pz, contacts:contacts};
+  const cH = Math.cos(heading), sH = Math.sin(heading);
+  for(let pass=0; pass<3; pass++){
+    let moved = false;
+    const touch = (sep, label)=>{
+      if(!sep) return;
+      px = sep.x; pz = sep.z; moved = true;
+      contacts.push({nx:sep.nx, nz:sep.nz, pen:sep.pen, label:label});
+    };
+    if(CH3D.obstacleColliders){
+      for(let i=0;i<CH3D.obstacleColliders.length;i++){
+        const ob = CH3D.obstacleColliders[i];
+        touch(_pushCircle(px, pz, cH, sH, hL, hW, ob.x, ob.z, ob.r || 0.3), ob.label || "obstacle");
+      }
+    }
+    if(CH3D.trees){
+      for(let i=0;i<CH3D.trees.length;i++){
+        const tr = CH3D.trees[i];
+        touch(_pushCircle(px, pz, cH, sH, hL, hW, tr.x, tr.z, tr.trunkR || 0.35), "🌲 Tree");
+      }
+    }
+    if(CH3D.boxColliders){
+      for(let i=0;i<CH3D.boxColliders.length;i++){
+        const bc = CH3D.boxColliders[i];
+        touch(_pushBox(px, pz, cH, sH, hL, hW, bc), bc.label || "wall");
+      }
+    }
+    if(CH3D.trailers){
+      for(let i=0;i<CH3D.trailers.length;i++){
+        const tr = CH3D.trailers[i];
+        if(tr.delivered || CH3D.hitchedTrailer === tr) continue;
+        const c = Math.cos(tr.heading || 0), s = Math.sin(tr.heading || 0);
+        const box = {
+          cx: tr.x - c*2.1, cz: tr.z + s*2.1,
+          hx: 2.7, hz: 1.25,
+          cos: c, sin: s
+        };
+        touch(_pushBox(px, pz, cH, sH, hL, hW, box), tr.title || "trailer");
+      }
+    }
+    if(!moved) break;
+  }
+  return {x:px, z:pz, contacts:contacts};
+}
+// Shorten the camera boom so it stays out of buildings, poles and the ground.
+function cameraClearOfSolids(camX, camY, camZ, lookX, lookY, lookZ, mode){
+  const dx = camX - lookX, dy = camY - lookY, dz = camZ - lookZ;
+  const len = Math.hypot(dx, dy, dz) || 1;
+  const ux = dx/len, uy = dy/len, uz = dz/len;
+  let far = len;
+  const solidAt = (x, z)=>{
+    if(CH3D.boxColliders){
+      for(let i=0;i<CH3D.boxColliders.length;i++){
+        const bc = CH3D.boxColliders[i];
+        const lx = (x-bc.cx)*bc.cos - (z-bc.cz)*bc.sin;
+        const lz = (x-bc.cx)*bc.sin + (z-bc.cz)*bc.cos;
+        if(Math.abs(lx) < bc.hx + 0.35 && Math.abs(lz) < bc.hz + 0.35) return true;
+      }
+    }
+    if(CH3D.obstacleColliders){
+      for(let i=0;i<CH3D.obstacleColliders.length;i++){
+        const ob = CH3D.obstacleColliders[i];
+        if(Math.hypot(x-ob.x, z-ob.z) < (ob.r || 0.3) + 0.35) return true;
+      }
+    }
+    return false;
+  };
+  const steps = Math.max(2, Math.ceil(len / 0.7));
+  for(let i=1;i<=steps;i++){
+    const t = (len * i) / steps;
+    if(solidAt(lookX + ux*t, lookZ + uz*t)){ far = Math.max(0.85, t - 0.65); break; }
+  }
+  let x = lookX + ux*far, y = lookY + uy*far, z = lookZ + uz*far;
+  const g = getExactTerrainHeight(mode, x, z) + driveSurfaceLift(x, z);
+  if(y < g + 0.55) y = g + 0.55;
+  return {x:x, y:y, z:z};
+}
+
 function sampleWheelHeight3D(mode, wx, wz, refY, noFlag){
   let h = getExactTerrainHeight(mode, wx, wz);
-  // v19: ride the actual raised dirt-road ribbon (+7.5cm + crown) so tires never sink into / under the road mesh
+  // Ride the raised dirt-road ribbon (+7.5cm + crown) so tires never sink under the road mesh.
   if(mode !== "nightcity" && _TRACK_LUT.length){
     const dr = distToRoadCenter(wx, wz);
     if(dr < 6.5) h += 0.075 + Math.sin((0.5 + dr/13.0) * Math.PI) * 0.04;
   }
+  h += driveSurfaceLift(wx, wz);
   // 1. Check Analytic 3D Stunt Ramps first (100% reliable, never misses or drives through!)
   if(CH3D && CH3D.analyticRamps && CH3D.analyticRamps.length){
     for(let i=0; i<CH3D.analyticRamps.length; i++){
@@ -8985,15 +9174,17 @@ function sampleWheelHeight3D(mode, wx, wz, refY, noFlag){
       }
     }
   }
-  // 2. Also check elevated Viaduct Deck / Crush Cars via Raycaster
+  // 2. Elevated deck / crush-car tops. Only accept a surface the wheels could actually be on:
+  // a probe from several meters up used to glue bots onto the viaduct while they were still on the street.
   if(CH3D && CH3D.rideableMeshes.length){
-    const curY = (refY !== undefined && refY !== null) ? refY : ((CH3D.y !== undefined) ? CH3D.y : h);
-    CH3D.raycaster.set(new THREE.Vector3(wx, curY + 2.6, wz), new THREE.Vector3(0, -1, 0));
+    const curY = (refY !== undefined && refY !== null && Number.isFinite(refY)) ? refY : ((Number.isFinite(CH3D.y)) ? CH3D.y : h);
+    const ceiling = Math.max(h, curY) + 1.35;
+    CH3D.raycaster.set(new THREE.Vector3(wx, Math.max(h, curY) + 1.45, wz), new THREE.Vector3(0, -1, 0));
     const hits = CH3D.raycaster.intersectObjects(CH3D.rideableMeshes, true);
     for(let i=0; i<hits.length; i++){
       const ht = hits[i];
       const ny = ht.face ? ht.face.normal.y : 1.0;
-      if(ny > 0.35 && ht.point.y >= h - 0.15 && ht.point.y <= curY + 2.1){
+      if(ny > 0.35 && ht.point.y >= h - 0.2 && ht.point.y <= ceiling){
         if(ht.point.y > h) h = ht.point.y;
         if(ht.object && ht.object.userData && ht.object.userData.isRamp){
           if(!noFlag) CH3D.onRampThisFrame = true;
@@ -9191,7 +9382,7 @@ function step3DChapterFrame(now){
   if(CH3D.raf) cancelAnimationFrame(CH3D.raf);
   CH3D.raf = requestAnimationFrame(step3DChapterFrame);
   if(!CH3D.last) CH3D.last = now;
-  const rawDt = Math.max(0.016, Math.min((now - CH3D.last)/1000, 0.05));
+  const rawDt = Math.max(0.001, Math.min((now - CH3D.last)/1000, 0.05));
   CH3D.last = now;
   const dt = rawDt * (CH3D.slowMo ? 0.35 : 1.0);
 
@@ -9410,111 +9601,53 @@ function step3DChapterFrame(now){
   let nextX = CH3D.x;
   let nextZ = CH3D.z;
   const totalStepDist = Math.abs(CH3D.speed) * dt;
-  const numSubSteps = Math.max(2, Math.min(8, Math.ceil(totalStepDist / 0.45)));
+  const numSubSteps = Math.max(2, Math.min(8, Math.ceil(totalStepDist / 0.4)));
   const subDt = dt / numSubSteps;
+  CH3D._blocked = false;
+  if((CH3D._hitCd || 0) > 0) CH3D._hitCd -= dt;
 
   for(let sub=0; sub<numSubSteps; sub++){
     const moveH = Number.isFinite(CH3D.velHeading) ? CH3D.velHeading : CH3D.heading;
     nextX += Math.cos(moveH) * CH3D.speed * subDt;
     nextZ -= Math.sin(moveH) * CH3D.speed * subDt;
 
-    // 1. SOFT TREE LEAVES + HARD TREE TRUNK COLLISIONS!
     if(CH3D.trees){
       for(const tr of CH3D.trees){
         const dx = nextX - tr.x, dz = nextZ - tr.z;
-        const dist = Math.hypot(dx, dz);
-        const hardMin = 1.15 + tr.trunkR; // Hard wooden trunk stem
-        const softMax = 1.35 + tr.leafR;  // Soft outer green pine branches/leaves
-        if(dist < hardMin && dist > 0.001){
-          const nx = dx / dist, nz = dz / dist;
-          nextX = tr.x + nx * (hardMin + 0.06);
-          nextZ = tr.z + nz * (hardMin + 0.06);
-          if(Math.abs(CH3D.speed) > 3.2){
-            SFX.crash(); CH3D.shakeTime = 0.22;
-            showMsg("💥 Hit Solid Tree Trunk!", 650);
-          }
-          CH3D.speed *= -0.25;
-        } else if(dist < softMax){
-          tr.sway = 0.35;
-        }
+        if(Math.hypot(dx, dz) < 1.05 + tr.leafR) tr.sway = 0.35;
       }
     }
 
-    // 2. SOLID FENCES, POSTS, ROCKS, BOULDERS & VIADUCT COLUMNS
     const vSpecCol = carSpec3D(CH3D.vType);
-    const truckR = (vSpecCol && vSpecCol.moto) ? 0.55 : ((vSpecCol && vSpecCol.quad) ? 0.75 : 0.95);
-    for(const ob of CH3D.obstacleColliders){
-      const dx = nextX - ob.x, dz = nextZ - ob.z;
-      const dist = Math.hypot(dx, dz), minD = truckR + ob.r;
-      if(dist < minD && dist > 0.001){
-        const nx = dx / dist, nz = dz / dist;
-        nextX = ob.x + nx * (minD + 0.06);
-        nextZ = ob.z + nz * (minD + 0.06);
-        if(Math.abs(CH3D.speed) > 3.0){
-          SFX.crash();
-          CH3D.shakeTime = 0.24;
-          CH3D.vCfg.condition = Math.max(25, (CH3D.vCfg.condition||100) - 2);
-          cfg(CH3D.vType).condition = CH3D.vCfg.condition;
-          const hpEl = $("#ch3dhp"); if(hpEl) hpEl.textContent = Math.round(CH3D.vCfg.condition) + "%";
-          showMsg(`💥 Stopped by ${ob.label}!`, 700);
-        }
-        CH3D.speed *= -0.25;
+    const ext = vehicleExtents(vSpecCol);
+    const solved = resolveVehiclePose(nextX, nextZ, CH3D.heading, ext.hL, ext.hW);
+    if(solved.contacts.length){
+      nextX = solved.x;
+      nextZ = solved.z;
+      let worst = solved.contacts[0];
+      worst.impact = 0;
+      for(let ci=0; ci<solved.contacts.length; ci++){
+        const c = solved.contacts[ci];
+        const sl = slideSpeed(CH3D.speed, moveH, c.nx, c.nz);
+        CH3D.speed = sl.speed;
+        c.impact = sl.impact;
+        if(sl.impact >= (worst.impact || 0)) worst = c;
+      }
+      CH3D._blocked = true;
+      CH3D._blockNx = worst.nx;
+      CH3D._blockNz = worst.nz;
+      if((worst.impact || 0) > 7.5 && (CH3D._hitCd || 0) <= 0){
+        CH3D._hitCd = 0.55;
+        SFX.crash();
+        CH3D.shakeTime = 0.16;
+        CH3D.vCfg.condition = Math.max(25, (CH3D.vCfg.condition||100) - 1);
+        cfg(CH3D.vType).condition = CH3D.vCfg.condition;
+        const hpEl = $("#ch3dhp"); if(hpEl) hpEl.textContent = Math.round(CH3D.vCfg.condition) + "%";
+        showMsg("💥 Stopped by " + (worst.label || "obstacle") + "!", 700);
       }
     }
 
-    // 3. SOLID TOWN BUILDINGS, CONTINUOUS RANCH FENCES, CAR WASH WALLS, GAS PUMPS & WATER TOWER (Oriented Box Colliders!)
-    if(CH3D.boxColliders){
-      for(const bc of CH3D.boxColliders){
-        const dx = nextX - bc.cx, dz = nextZ - bc.cz;
-        const lx =  dx * bc.cos - dz * bc.sin;
-        const lz =  dx * bc.sin + dz * bc.cos;
-        const boxPad = (vSpecCol && vSpecCol.moto) ? 0.4 : ((vSpecCol && vSpecCol.quad) ? 0.6 : ((vSpecCol && vSpecCol.wid) ? vSpecCol.wid * 0.42 : 0.85));
-        const padX = bc.hx + boxPad, padZ = bc.hz + boxPad;
-        if(Math.abs(lx) < padX && Math.abs(lz) < padZ){
-          const penX = padX - Math.abs(lx);
-          const penZ = padZ - Math.abs(lz);
-          let nlx = lx, nlz = lz;
-          if(penX < penZ) nlx = (lx >= 0 ? padX + 0.06 : -padX - 0.06);
-          else            nlz = (lz >= 0 ? padZ + 0.06 : -padZ - 0.06);
-          nextX = bc.cx + nlx * bc.cos + nlz * bc.sin;
-          nextZ = bc.cz - nlx * bc.sin + nlz * bc.cos;
-          if(Math.abs(CH3D.speed) > 3.0){
-            SFX.crash(); CH3D.shakeTime = 0.24;
-            showMsg(`💥 Stopped by ${bc.label}!`, 700);
-          }
-          CH3D.speed *= -0.20;
-        }
-      }
-    }
-
-    // 4. SOLID UNHITCHED TRAILERS (Bulldozer Flatbed & Barn-Find Wreck Dolly — Cannot ghost through parked trailers!)
-    if(CH3D.trailers){
-      for(const tr of CH3D.trailers){
-        if(tr.delivered || CH3D.hitchedTrailer === tr) continue;
-        const c = Math.cos(tr.heading || 0), s = Math.sin(tr.heading || 0);
-        const tcx = tr.x - c * 2.1, tcz = tr.z + s * 2.1;
-        const dx = nextX - tcx, dz = nextZ - tcz;
-        const lx =  dx * c - dz * s;
-        const lz =  dx * s + dz * c;
-        const padX = 2.95, padZ = 1.95;
-        if(Math.abs(lx) < padX && Math.abs(lz) < padZ){
-          const penX = padX - Math.abs(lx);
-          const penZ = padZ - Math.abs(lz);
-          let nlx = lx, nlz = lz;
-          if(penX < penZ) nlx = (lx >= 0 ? padX + 0.06 : -padX - 0.06);
-          else            nlz = (lz >= 0 ? padZ + 0.06 : -padZ - 0.06);
-          nextX = tcx + nlx * c + nlz * s;
-          nextZ = tcz - nlx * s + nlz * c;
-          if(Math.abs(CH3D.speed) > 2.5){
-            SFX.crash(); CH3D.shakeTime = 0.20;
-            showMsg(`💥 Stopped by ${tr.title} — Tap 🪝 Hitch Load!`, 950);
-          }
-          CH3D.speed *= -0.20;
-        }
-      }
-    }
-
-    // 5. RAMP SIDE-WALL & ONE-WAY BACK-WALL PROTECTION (Climb up the slope, never clip through vertical sides/backs!)
+    // Ramp rails stay one-way: climb the slope, slide along the side, don't reverse through the back wall.
     if(CH3D.analyticRamps){
       for(const r of CH3D.analyticRamps){
         const dx = nextX - r.x, dz = nextZ - r.z;
@@ -9522,10 +9655,13 @@ function step3DChapterFrame(now){
         const lz =  dx * r.sin + dz * r.cos;
         if(Math.abs(lx) < r.halfL * 0.96 && Math.abs(lz) > r.halfW - 0.25 && Math.abs(lz) < r.halfW + 1.20){
           if(CH3D.y < r.baseY + 0.48){
-            const pushedLz = lz >= 0 ? (r.halfW + 1.22) : -(r.halfW + 1.22);
+            const sgn = lz >= 0 ? 1 : -1;
+            const pushedLz = sgn * (r.halfW + 1.22);
             nextX = r.x + lx * r.cos + pushedLz * r.sin;
             nextZ = r.z - lx * r.sin + pushedLz * r.cos;
-            CH3D.speed *= 0.45;
+            const sl = slideSpeed(CH3D.speed, moveH, r.sin * sgn, r.cos * sgn);
+            CH3D.speed = sl.speed;
+            CH3D._blocked = true; CH3D._blockNx = r.sin * sgn; CH3D._blockNz = r.cos * sgn;
           }
         }
         if(!r.tabletop && Math.abs(lz) < r.halfW + 0.8 && lx > r.halfL * 0.75 && lx < r.halfL + 1.25){
@@ -9533,11 +9669,70 @@ function step3DChapterFrame(now){
             const pushedLx = r.halfL + 1.28;
             nextX = r.x + pushedLx * r.cos + lz * r.sin;
             nextZ = r.z - pushedLx * r.sin + lz * r.cos;
-            CH3D.speed *= -0.25;
+            const sl = slideSpeed(CH3D.speed, moveH, r.cos, -r.sin);
+            CH3D.speed = sl.speed;
+            CH3D._blocked = true; CH3D._blockNx = r.cos; CH3D._blockNz = -r.sin;
           }
         }
       }
     }
+  }
+
+  // Auto-gas against a pole or wall used to reverse speed every step and sit at 0 mph.
+  // After a short beat, nose along the wall and creep free. A hard jam gets one sideways pop.
+  const wantsGo = !!(CH3D.input.gas || CH3D.cruiseGas || CH3D.input.nitro);
+  if(CH3D._blocked && wantsGo && Math.abs(CH3D.steer) < 0.22 && Math.abs(CH3D.speed) < 6){
+    CH3D._blockT = (CH3D._blockT || 0) + dt;
+    if(CH3D._blockT > 0.28){
+      if(CH3D._peelH == null){
+        let tx = -(CH3D._blockNz || 0), tz = (CH3D._blockNx || 1);
+        const fx = Math.cos(CH3D.heading), fz = -Math.sin(CH3D.heading);
+        if(tx*fx + tz*fz < 0){ tx = -tx; tz = -tz; }
+        CH3D._peelH = Math.atan2(-tz, tx);
+      }
+      let turn = CH3D._peelH - CH3D.heading;
+      while(turn > Math.PI) turn -= Math.PI*2;
+      while(turn < -Math.PI) turn += Math.PI*2;
+      CH3D.heading += Math.max(-2.6*dt, Math.min(2.6*dt, turn));
+      CH3D.velHeading = CH3D.heading;
+      if(Math.abs(turn) < 0.45 && CH3D.speed < 6.5) CH3D.speed = 6.5;
+    }
+    if(CH3D._blockT > 1.35){
+      const c = Math.cos(CH3D._peelH != null ? CH3D._peelH : CH3D.heading);
+      const s = Math.sin(CH3D._peelH != null ? CH3D._peelH : CH3D.heading);
+      nextX += c * 3.2;
+      nextZ -= s * 3.2;
+      CH3D.heading = CH3D._peelH != null ? CH3D._peelH : CH3D.heading;
+      CH3D.velHeading = CH3D.heading;
+      CH3D.speed = 7;
+      CH3D._blockT = 0;
+      CH3D._peelH = null;
+    }
+  } else {
+    CH3D._blockT = Math.max(0, (CH3D._blockT || 0) - dt * 2);
+    if(CH3D._blockT <= 0) CH3D._peelH = null;
+  }
+  // If the throttle is on and the car still isn't going anywhere, yaw and step clear.
+  // A bad contact normal can otherwise pin a nose against a flat wall.
+  if(wantsGo && Math.abs(CH3D.steer) < 0.22){
+    if(!CH3D._watch) CH3D._watch = {x:CH3D.x, z:CH3D.z, t:0};
+    CH3D._watch.t += dt;
+    if(CH3D._watch.t > 0.65){
+      const crept = Math.hypot(nextX - CH3D._watch.x, nextZ - CH3D._watch.z);
+      if(crept < 1.3){
+        CH3D._peelSide = -(CH3D._peelSide || 1);
+        CH3D.heading += CH3D._peelSide * 1.15;
+        CH3D.velHeading = CH3D.heading;
+        CH3D.speed = 8;
+        nextX += Math.cos(CH3D.heading) * 2.8;
+        nextZ -= Math.sin(CH3D.heading) * 2.8;
+        CH3D._peelH = null;
+        CH3D._blockT = 0;
+      }
+      CH3D._watch = {x:nextX, z:nextZ, t:0};
+    }
+  } else {
+    CH3D._watch = null;
   }
 
   // Update tree leaf sway animation once per frame
@@ -9632,16 +9827,17 @@ function step3DChapterFrame(now){
   const rawRoll  = Math.atan2(((hFL+hRL)*0.5) - ((hFR+hRR)*0.5), Math.max(0.2, halfT * 2));
   const bikeLean = (rideSpec && rideSpec.moto) ? CH3D.steer * Math.min(1, Math.abs(CH3D.speed) / 10) * 0.48 : 0;
   const driftLean = CH3D.drifting ? Math.max(-0.16, Math.min(0.16, -CH3D.steer * 0.18)) : 0;
-  const targetPitch = CH3D.onRampThisFrame ? Math.max(-0.35, Math.min(0.35, rawPitch)) : Math.max(-0.06, Math.min(0.06, rawPitch * 0.25));
-  const targetRoll  = ((CH3D.onRampThisFrame ? Math.max(-0.22, Math.min(0.22, rawRoll))  : Math.max(-0.05, Math.min(0.05, rawRoll  * 0.25))) + bikeLean + driftLean);
+  const targetPitch = Math.max(-0.32, Math.min(0.32, CH3D.onRampThisFrame ? rawPitch : rawPitch * 0.9));
+  const targetRoll  = Math.max(-0.26, Math.min(0.26, CH3D.onRampThisFrame ? rawRoll : rawRoll * 0.9)) + bikeLean + driftLean;
+  const plantY = groundH + bodyClearanceY(rideSpec, targetPitch, targetRoll, CH3D.onRampThisFrame);
 
   if(!CH3D.airborne){
-    if(CH3D.wasOnRamp && !CH3D.onRampThisFrame && Math.abs(CH3D.speed) > 9 && (prevY - groundH) > 0.45){
+    if(CH3D.wasOnRamp && !CH3D.onRampThisFrame && Math.abs(CH3D.speed) > 9 && (prevY - plantY) > 0.45){
       CH3D.airborne = true;
       CH3D.vy = Math.max(3.2, Math.abs(CH3D.speed) * 0.22);
       CH3D.jumpStartPos = {x:CH3D.x, z:CH3D.z};
     } else {
-      CH3D.y = groundH;
+      CH3D.y = plantY;
       CH3D.vy = 0;
     }
   }
@@ -9651,8 +9847,8 @@ function step3DChapterFrame(now){
     CH3D.vy -= 21.0 * (laws.gravity||1.0) * dt;
     CH3D.y  += CH3D.vy * dt;
     CH3D.pitch *= (1 - 1.2*dt);
-    if(CH3D.y <= groundH){
-      CH3D.y = groundH;
+    if(CH3D.y <= plantY){
+      CH3D.y = plantY;
       CH3D.vy = 0;
       CH3D.airborne = false;
       if(CH3D.jumpStartPos){
@@ -9667,11 +9863,11 @@ function step3DChapterFrame(now){
       }
     }
   } else {
-    CH3D.y = groundH;
+    CH3D.y = plantY;
     CH3D.pitch += (targetPitch - CH3D.pitch) * Math.min(1, rawDt * 14);
     CH3D.roll  += (targetRoll  - CH3D.roll)  * Math.min(1, rawDt * 14);
   }
-  if(CH3D.y < groundH) CH3D.y = groundH;
+  if(!CH3D.airborne && CH3D.y < plantY) CH3D.y = plantY;
 
   CH3D.carHolder.position.set(CH3D.x, CH3D.y, CH3D.z);
   CH3D.carHolder.rotation.order = "YZX";
@@ -9822,21 +10018,21 @@ function step3DChapterFrame(now){
   const orbit = CH3D.heading + (cam.orbit || 0);
   const dist = Math.max(0.3, cam.dist || 8);
   const height = Math.max(0.4, cam.height || 3);
-  const tx = CH3D.x - Math.cos(orbit) * dist;
-  const tz = CH3D.z + Math.sin(orbit) * dist;
+  let tx = CH3D.x - Math.cos(orbit) * dist;
+  let tz = CH3D.z + Math.sin(orbit) * dist;
   let ty = CH3D.y + height;
   const lookAhead = Math.min(3.5, cam.look || 0);
   const lookX = CH3D.x + Math.cos(CH3D.heading) * lookAhead;
   const lookY = CH3D.y + 0.85;
   const lookZ = CH3D.z - Math.sin(CH3D.heading) * lookAhead;
-  const camGroundH = getExactTerrainHeight(ch.mode, tx, tz);
-  if(ty < camGroundH + 0.8) ty = camGroundH + 0.8;
+  const camAim = cameraClearOfSolids(tx, ty, tz, lookX, lookY, lookZ, ch.mode);
+  tx = camAim.x; ty = camAim.y; tz = camAim.z;
 
   CH3D.camera.position.x += (tx - CH3D.camera.position.x) * Math.min(1, rawDt * 9);
   CH3D.camera.position.z += (tz - CH3D.camera.position.z) * Math.min(1, rawDt * 9);
   CH3D.camera.position.y += (ty - CH3D.camera.position.y) * Math.min(1, rawDt * 9);
-  const curCamGnd = getExactTerrainHeight(ch.mode, CH3D.camera.position.x, CH3D.camera.position.z);
-  if(CH3D.camera.position.y < curCamGnd + 1.5) CH3D.camera.position.y = curCamGnd + 1.5;
+  const camHeld = cameraClearOfSolids(CH3D.camera.position.x, CH3D.camera.position.y, CH3D.camera.position.z, lookX, lookY, lookZ, ch.mode);
+  CH3D.camera.position.set(camHeld.x, camHeld.y, camHeld.z);
 
   if(CH3D.shakeTime > 0){
     CH3D.shakeTime -= rawDt;
@@ -11998,7 +12194,7 @@ if("serviceWorker" in navigator){
     window.location.reload();
   });
   window.addEventListener("load", function(){
-    navigator.serviceWorker.register("sw.js?v=29", { updateViaCache: "none" }).then(function(reg){
+    navigator.serviceWorker.register("sw.js?v=37", { updateViaCache: "none" }).then(function(reg){
       try{ reg.update(); }catch(e){}
       document.addEventListener("visibilitychange", function(){
         if(document.visibilityState === "visible"){ try{ reg.update(); }catch(e){} }
