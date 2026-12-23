@@ -340,6 +340,7 @@
   .big-emoji{font-size:56px}
   textarea{width:100%; min-height:90px; background:#0c1330; color:var(--ink); border:1px solid var(--line);
     border-radius:12px; padding:10px; font-family:monospace; font-size:12px; resize:vertical}
+  input, textarea, select{user-select:text; -webkit-user-select:text}
 
   /* Level-up burst */
   .confetti{position:fixed; top:-10px; font-size:18px; z-index:60; pointer-events:none}
@@ -1144,13 +1145,13 @@ function resumeAudioFromBackground(){
 }
 document.addEventListener("visibilitychange", ()=>{
   if(document.hidden) pauseAllAudioForBackground();
-  else resumeAudioFromBackground();
+  else { resumeAudioFromBackground(); if(typeof mpOnForeground==="function") mpOnForeground(); }
 });
 window.addEventListener("pagehide", pauseAllAudioForBackground);
 window.addEventListener("blur", pauseAllAudioForBackground);
 window.addEventListener("freeze", pauseAllAudioForBackground);
-window.addEventListener("focus", resumeAudioFromBackground);
-window.addEventListener("pageshow", resumeAudioFromBackground);
+window.addEventListener("focus", ()=>{ resumeAudioFromBackground(); if(typeof mpOnForeground==="function") mpOnForeground(); });
+window.addEventListener("pageshow", ()=>{ resumeAudioFromBackground(); if(typeof mpOnForeground==="function") mpOnForeground(); });
 
 function addCoins(n){ state.coins = Math.max(0, state.coins + n); if(n>0) SFX.coin(); save(); refreshTop(); }
 
@@ -4443,17 +4444,18 @@ function shareScreen(){
   return `<h2 class="title">📤 Share</h2>
     <div class="card" style="border-color:var(--accent)">
       <b>🌐 Play with friends <span style="color:var(--coin)">(Beta)</span></b>
-      <div class="sub">Race on the SAME track, live! One person hosts, friends join with the code. Needs internet on both devices.</div>
+      <div class="sub">Race on the SAME track, live! One kid taps <b>Create a room</b> and sends the 4-letter code (or invite link). The other kid types that code and taps <b>Join a friend</b>. Needs internet on both phones. Keep Build World open.</div>
       <button class="btn sm green" id="mpcreate" style="margin-top:6px">🏁 Create a room</button>
       <div class="row" style="margin-top:10px;align-items:center;gap:8px">
-        <input id="mpjoincode" placeholder="CODE" maxlength="4"
-          style="text-transform:uppercase;width:96px;padding:11px;border-radius:12px;border:1px solid var(--line);background:#0c1330;color:var(--ink);font-weight:900;text-align:center;letter-spacing:3px;font-size:16px"/>
+        <input id="mpjoincode" placeholder="CODE" maxlength="120"
+          autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" inputmode="text"
+          style="text-transform:uppercase;width:min(180px,46vw);padding:11px;border-radius:12px;border:1px solid var(--line);background:#0c1330;color:var(--ink);font-weight:900;text-align:center;letter-spacing:3px;font-size:16px;user-select:text;-webkit-user-select:text"/>
         <button class="btn sm gold" id="mpjoin">Join a friend</button>
       </div>
     </div>
     <div class="card">
       <b>Share your world with a friend</b>
-      <div class="sub">Copy your world code and send it to a friend. They paste it here to see &amp; load your world. (Live play-together is coming later!)</div>
+      <div class="sub">Copy your world code and send it to a friend. They paste it below to load a copy of your world. To race live, use Play with friends above.</div>
       <textarea id="mycode" readonly>${serialize()}</textarea>
       <div class="row" style="margin-top:10px">
         <button class="btn sm gold" id="copycode">📋 Copy my code</button>
@@ -4568,35 +4570,40 @@ $("#music").addEventListener("click", ()=>{
 });
 
 // Share-screen buttons (delegated, since that screen re-renders)
+function mpShareClickId(e){
+  const btn=e.target.closest("button");
+  return (btn && btn.id) || e.target.id;
+}
+function mpBeginJoin(raw){
+  if(mpLooksLikeWorldCode(raw)){ toast("That's a world code. Ask for the 4-letter room code."); return; }
+  const code=mpNormalizeCode(raw);
+  if(!code || code.length<4){ toast("Type the 4-letter code"); return; }
+  SFX.tap(); toast("Joining "+code+"…");
+  mpJoin(code, ()=>{ closeModal(); toast("🌐 Connected! Racing together"); MP.active=true; setScreen("drive"); },
+    err=> showModal(`<div class="big-emoji">🔌</div><h3>Couldn’t join</h3><p>${err}</p><button class="btn green" onclick="closeModal()">OK</button>`));
+}
 $("#screen").addEventListener("click", e=>{
-  if(e.target.id==="mpcreate"){
+  const id=mpShareClickId(e);
+  if(id==="mpcreate"){
     SFX.tap(); toast("Creating room…");
     mpCreate(code=>{
-      showModal(`<div class="big-emoji">🌐</div><h3>Your room code</h3>
-        <div style="font-size:46px;font-weight:900;letter-spacing:8px;color:var(--coin);margin:6px 0">${code}</div>
-        <p style="text-align:left">Tell your friends: open the game → <b>Share</b> → type <b>${code}</b> in “Join a friend”. Keep this open. Needs internet.</p>
-        <button class="btn green" onclick="mpGo()">🏁 Start driving</button>
-        <button class="btn gray sm" style="margin-top:8px" onclick="mpCancel()">Cancel</button>`);
+      mpShowHostModal(code);
     }, err=> showModal(`<div class="big-emoji">📶</div><h3>Couldn’t start</h3><p>${err}</p><button class="btn green" onclick="closeModal()">OK</button>`));
   }
-  if(e.target.id==="mpjoin"){
-    const code=($("#mpjoincode").value||"").trim().toUpperCase();
-    if(code.length<4){ toast("Type the 4-letter code"); return; }
-    SFX.tap(); toast("Joining "+code+"…");
-    mpJoin(code, ()=>{ closeModal(); toast("🌐 Connected! Racing together"); MP.active=true; setScreen("drive"); },
-      err=> showModal(`<div class="big-emoji">🔌</div><h3>Couldn’t join</h3><p>${err}</p><button class="btn green" onclick="closeModal()">OK</button>`));
+  if(id==="mpjoin"){
+    mpBeginJoin($("#mpjoincode") && $("#mpjoincode").value);
   }
-  if(e.target.id==="copycode"){
+  if(id==="copycode"){
     const ta=$("#mycode"); ta.select();
     navigator.clipboard?.writeText(ta.value).then(()=>toast("📋 Copied! Send it to a friend"),()=>toast("Select all & copy"));
   }
-  if(e.target.id==="loadcode"){
+  if(id==="loadcode"){
     const code=$("#incode").value;
     if(!code.trim()){ toast("Paste a code first"); return; }
     if(deserialize(code)){ toast("📥 World loaded!"); setScreen("garage"); }
     else toast("Hmm, that code didn't work");
   }
-  if(e.target.id==="rename"){
+  if(id==="rename"){
     showModal(`<h3>Name your world</h3>
       <input id="wn" value="${state.world.replace(/"/g,'')}" maxlength="20"
         style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0c1330;color:var(--ink);font-size:16px;font-weight:800;text-align:center"/>
@@ -4604,11 +4611,17 @@ $("#screen").addEventListener("click", e=>{
       <button class="btn gray sm" onclick="closeModal()">Cancel</button></div>`);
     setTimeout(()=>$("#wn")?.focus(),50);
   }
-  if(e.target.id==="reset"){
+  if(id==="reset"){
     showModal(`<div class="big-emoji">🗑️</div><h3>Start over?</h3>
       <p>This erases your world and starts fresh. Copy your code first if you want to keep it!</p>
       <div class="row"><button class="btn" style="background:linear-gradient(180deg,#ff6b6b,#d83f3f)" onclick="doReset()">Yes, reset</button>
       <button class="btn gray sm" onclick="closeModal()">Cancel</button></div>`);
+  }
+});
+$("#screen").addEventListener("keydown", e=>{
+  if(e.target && e.target.id==="mpjoincode" && e.key==="Enter"){
+    e.preventDefault();
+    mpBeginJoin(e.target.value);
   }
 });
 window.saveName=function(){ const v=$("#wn").value.trim()||"My World"; state.world=v; save(); closeModal(); render(); toast("Renamed!"); };
@@ -4619,51 +4632,259 @@ window.doReset=function(){ state=structuredClone(DEFAULT_STATE); save(); closeMo
    friends join with it. During a shared drive each player broadcasts their car
    position; everyone renders the others as ghost cars. Needs internet. The
    host relays so 3+ players work. Nothing here runs unless MP.active. */
-const MP = { peer:null, conns:[], remotes:{}, results:{}, active:false, host:false, code:null, myId:null };
+const MP = { peer:null, conns:[], remotes:{}, results:{}, active:false, host:false, code:null, myId:null,
+             want:false, creating:false, joinWait:null, reconTimer:null, joinTries:0 };
 function mpCode(){ const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s="";
   for(let i=0;i<4;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
 function mpPeerId(code){ return "buildworld-room-"+code; }
-// STUN + free TURN relays — TURN lets two devices connect even through strict
-// home firewalls/NAT (falls back to relay when a direct link fails).
+function mpGuestId(){
+  const A="abcdefghijklmnopqrstuvwxyz0123456789"; let s="buildworld-p-";
+  for(let i=0;i<12;i++) s+=A[Math.floor(Math.random()*A.length)];
+  return s;
+}
+function mpLooksLikeWorldCode(raw){ return /^BW1\./i.test(String(raw||"").trim()); }
+function mpNormalizeCode(raw){
+  let s=String(raw||"").trim();
+  if(!s) return "";
+  try{
+    if(/[?&](join|room)=/i.test(s) || /^https?:\/\//i.test(s)){
+      const u=new URL(s, location.href);
+      s=u.searchParams.get("join") || u.searchParams.get("room") || s;
+    }
+  }catch(e){}
+  const cleaned=s.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(cleaned.length===4) return cleaned;
+  const m=String(raw||"").toUpperCase().match(/\b([A-HJ-NP-Z2-9]{4})\b/);
+  if(m) return m[1];
+  return cleaned.slice(0,4);
+}
+function mpInviteUrl(code){
+  try{
+    const u=new URL(location.href);
+    u.searchParams.set("join", code);
+    u.searchParams.delete("fresh");
+    u.hash="";
+    return u.toString();
+  }catch(e){ return location.pathname+"?join="+encodeURIComponent(code); }
+}
+function mpFriendlyError(type){
+  const t=String(type||"");
+  if(t==="browser-incompatible") return "This browser can't play together. Try Safari or Chrome.";
+  if(t==="network"||t==="socket-error"||t==="socket-closed"||t==="server-error"||t==="disconnected")
+    return "Couldn't reach the multiplayer server. Check internet on both phones and try again.";
+  if(t==="peer-unavailable") return "Couldn't find that room. Ask your friend to keep Build World open, then try the code again.";
+  if(t==="unavailable-id") return "That room code is busy. Tap Create a room again.";
+  if(t==="webrtc") return "The phones couldn't connect to each other. Try the same Wi-Fi, or try again in a moment.";
+  return "Multiplayer had a hiccup. Check internet and try again.";
+}
+// STUN + TURN relays — TURN lets two phones connect across different networks.
+// Keep PeerJS cloud TURN (dropped previously) and TCP/443 fallbacks for mobile.
 const MP_ICE = { iceServers: [
   { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
   { urls: "stun:global.stun.twilio.com:3478" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+  { urls: ["turn:us-0.turn.peerjs.com:3478","turn:eu-0.turn.peerjs.com:3478"], username:"peerjs", credential:"peerjsp" },
   { urls: "turn:openrelay.metered.ca:80",  username:"openrelayproject", credential:"openrelayproject" },
   { urls: "turn:openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject" },
   { urls: "turn:openrelay.metered.ca:443?transport=tcp", username:"openrelayproject", credential:"openrelayproject" }
-]};
+], sdpSemantics:"unified-plan" };
+function mpPeerOptions(){ return { debug:0, config:MP_ICE, pingInterval:5000 }; }
+function mpClearTimers(){
+  if(MP.joinWait){ clearTimeout(MP.joinWait); MP.joinWait=null; }
+  if(MP.reconTimer){ clearTimeout(MP.reconTimer); MP.reconTimer=null; }
+}
 function mpReset(){
+  MP.want=false; MP.creating=false; MP.joinTries=0;
+  mpClearTimers();
   try{ MP.conns.forEach(c=>c.close && c.close()); }catch(e){}
   try{ if(MP.peer) MP.peer.destroy(); }catch(e){}
-  MP.peer=null; MP.conns=[]; MP.remotes={}; MP.results={}; MP.active=false; MP.host=false; MP.code=null;
+  MP.peer=null; MP.conns=[]; MP.remotes={}; MP.results={}; MP.active=false; MP.host=false; MP.code=null; MP.myId=null; MP._joinConn=null;
 }
 function mpWireConn(conn){
+  if(conn._wired) return;
+  conn._wired=true;
   conn.on("data", d=>mpOnData(conn,d));
-  conn.on("close", ()=>{ MP.conns=MP.conns.filter(c=>c!==conn); if(conn._pid) delete MP.remotes[conn._pid]; });
+  conn.on("close", ()=>{
+    MP.conns=MP.conns.filter(c=>c!==conn);
+    if(conn._pid) delete MP.remotes[conn._pid];
+    if(MP.want && !MP.host) mpScheduleReconnect();
+  });
 }
-function mpCreate(onReady,onErr){
-  if(!window.Peer){ onErr&&onErr("No internet — multiplayer needs a connection."); return; }
-  mpReset(); MP.host=true; MP.code=mpCode();
-  try{ MP.peer=new Peer(mpPeerId(MP.code), {config:MP_ICE}); }catch(e){ onErr&&onErr("Could not start."); return; }
-  MP.peer.on("open", id=>{ MP.myId=id; onReady&&onReady(MP.code); });
-  MP.peer.on("error", e=>{ onErr&&onErr((e&&e.type)||"error"); });
-  MP.peer.on("connection", conn=>{ conn.on("open", ()=>{
-    MP.conns.push(conn); mpWireConn(conn);
+function mpShowHostModal(code){
+  showModal(`<div class="big-emoji">🌐</div><h3>Your room code</h3>
+    <div style="font-size:46px;font-weight:900;letter-spacing:8px;color:var(--coin);margin:6px 0">${code}</div>
+    <p style="text-align:left">Send this code to your friend. They open Build World → <b>Share</b> → type <b>${code}</b> → <b>Join a friend</b>. Keep this game open on your phone (you can switch apps to text the code, then come back).</p>
+    <button class="btn gold" onclick="mpCopyCode()">📋 Copy code</button>
+    <button class="btn sm" style="margin-top:8px" onclick="mpCopyLink()">🔗 Copy invite link</button>
+    <button class="btn green" style="margin-top:8px" onclick="mpGo()">🏁 Start driving</button>
+    <button class="btn gray sm" style="margin-top:8px" onclick="mpCancel()">Cancel</button>`);
+}
+window.mpCopyCode=function(){
+  const code=MP.code; if(!code) return;
+  const done=()=>toast("📋 Copied "+code+"! Send it to your friend");
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, done);
+  else done();
+};
+window.mpCopyLink=function(){
+  const code=MP.code; if(!code) return;
+  const link=mpInviteUrl(code);
+  const done=()=>toast("🔗 Invite link copied! Send it to your friend");
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, done);
+  else done();
+};
+function mpHostAccept(conn){
+  conn.on("open", ()=>{
+    if(!MP.conns.includes(conn)) MP.conns.push(conn);
+    mpWireConn(conn);
     toast("🌐 "+((conn.metadata&&conn.metadata.name)||"A friend")+" joined!");
-    if(activeScreen!=="drive"){ MP.active=true; setScreen("drive"); } else MP.active=true;
-  }); });
+    closeModal();
+    MP.active=true;
+    if(activeScreen!=="drive") setScreen("drive");
+  });
+}
+function mpBindHostPeer(peer, onReady, onErr, attempt){
+  peer.on("open", id=>{
+    if(MP.peer!==peer) return;
+    MP.myId=id; MP.creating=false;
+    onReady&&onReady(MP.code);
+  });
+  peer.on("connection", mpHostAccept);
+  peer.on("disconnected", ()=>{ if(MP.want && MP.host) mpScheduleReconnect(); });
+  peer.on("error", e=>{
+    if(MP.peer!==peer) return;
+    const t=e&&e.type;
+    if(t==="unavailable-id" && MP.creating && attempt<6){
+      mpCreate(onReady, onErr, attempt+1);
+      return;
+    }
+    if(MP.creating){
+      MP.creating=false;
+      onErr&&onErr(mpFriendlyError(t));
+      return;
+    }
+    if(MP.want) mpScheduleReconnect();
+  });
+}
+function mpCreate(onReady,onErr,attempt){
+  attempt=attempt||0;
+  if(!window.Peer){ onErr&&onErr("No internet — multiplayer needs a connection."); return; }
+  if(attempt===0) mpReset();
+  else { try{ if(MP.peer) MP.peer.destroy(); }catch(e){} MP.peer=null; }
+  MP.want=true; MP.host=true; MP.creating=true; MP.code=mpCode();
+  try{ MP.peer=new Peer(mpPeerId(MP.code), mpPeerOptions()); }
+  catch(e){ MP.creating=false; onErr&&onErr("Could not start."); return; }
+  mpBindHostPeer(MP.peer, onReady, onErr, attempt);
+}
+function mpReopenHost(){
+  if(!MP.want || !MP.host || !MP.code) return;
+  const code=MP.code;
+  try{ if(MP.peer) MP.peer.destroy(); }catch(e){}
+  MP.conns=[];
+  try{ MP.peer=new Peer(mpPeerId(code), mpPeerOptions()); }
+  catch(e){ mpScheduleReconnect(); return; }
+  MP.peer.on("open", id=>{ MP.myId=id; });
+  MP.peer.on("connection", mpHostAccept);
+  MP.peer.on("disconnected", ()=>{ if(MP.want && MP.host) mpScheduleReconnect(); });
+  MP.peer.on("error", e=>{
+    if(!MP.want) return;
+    if((e&&e.type)==="unavailable-id"){ mpScheduleReconnect(); return; }
+    mpScheduleReconnect();
+  });
+}
+function mpTryJoinConnect(){
+  if(!MP.want || MP.host || !MP.peer || !MP.code) return;
+  if(MP.conns.some(c=>c.open)) return;
+  if(MP._joinConn && !MP._joinConn.open) return;
+  if(MP.peer.disconnected){ try{ MP.peer.reconnect(); }catch(e){} return; }
+  if(!MP.peer.open) return;
+  try{
+    const conn=MP.peer.connect(mpPeerId(MP.code), {reliable:true, metadata:{name:state.world}});
+    if(!conn) return;
+    MP._joinConn=conn;
+    conn.on("open", ()=>{
+      if(!MP.conns.includes(conn)) MP.conns.push(conn);
+      mpWireConn(conn);
+      MP.active=true;
+      if(MP.joinWait){ clearTimeout(MP.joinWait); MP.joinWait=null; }
+      if(MP._joinReady){ const cb=MP._joinReady; MP._joinReady=null; MP._joinFail=null; cb(); }
+    });
+    conn.on("close", ()=>{ if(MP._joinConn===conn) MP._joinConn=null; });
+    conn.on("error", ()=>{ if(MP._joinConn===conn) MP._joinConn=null; });
+  }catch(e){ MP._joinConn=null; }
 }
 function mpJoin(code,onReady,onErr){
   if(!window.Peer){ onErr&&onErr("No internet — multiplayer needs a connection."); return; }
-  mpReset(); MP.host=false; MP.code=code;
-  try{ MP.peer=new Peer({config:MP_ICE}); }catch(e){ onErr&&onErr("Could not start."); return; }
-  MP.peer.on("open", ()=>{ MP.myId=MP.peer.id;
-    const conn=MP.peer.connect(mpPeerId(code), {metadata:{name:state.world}});
-    let ok=false;
-    conn.on("open", ()=>{ ok=true; MP.conns.push(conn); mpWireConn(conn); MP.active=true; onReady&&onReady(); });
-    setTimeout(()=>{ if(!ok) onErr&&onErr("Couldn't find that room. Check the code."); }, 9000);
+  code=mpNormalizeCode(code);
+  mpReset(); MP.want=true; MP.host=false; MP.code=code; MP._joinReady=onReady; MP._joinFail=onErr;
+  try{ MP.peer=new Peer(mpGuestId(), mpPeerOptions()); }
+  catch(e){ mpReset(); onErr&&onErr("Could not start."); return; }
+  const peer=MP.peer;
+  peer.on("open", id=>{ if(MP.peer!==peer) return; MP.myId=id; mpTryJoinConnect(); });
+  peer.on("disconnected", ()=>{ if(MP.want && !MP.host) mpScheduleReconnect(); });
+  peer.on("error", e=>{
+    if(MP.peer!==peer || !MP.want) return;
+    const t=e&&e.type;
+    if(t==="peer-unavailable"){ MP._joinConn=null; mpScheduleReconnect(); return; }
+    if(t==="unavailable-id"){
+      try{ peer.destroy(); }catch(err){}
+      try{ MP.peer=new Peer(mpGuestId(), mpPeerOptions()); }catch(err){ return; }
+      MP.peer.on("open", id=>{ MP.myId=id; mpTryJoinConnect(); });
+      MP.peer.on("disconnected", ()=>{ if(MP.want && !MP.host) mpScheduleReconnect(); });
+      MP.peer.on("error", ev=>{ if(MP.want && (ev&&ev.type)==="peer-unavailable") mpScheduleReconnect(); });
+      return;
+    }
+    if(t==="browser-incompatible" || t==="invalid-id" || t==="invalid-key"){
+      const fail=MP._joinFail; mpReset(); fail&&fail(mpFriendlyError(t));
+      return;
+    }
+    mpScheduleReconnect();
   });
-  MP.peer.on("error", e=>{ onErr&&onErr((e&&e.type)||"error"); });
+  const started=Date.now();
+  const tick=()=>{
+    if(!MP.want || MP.host) return;
+    if(MP.conns.some(c=>c.open) || MP.active) return;
+    MP.joinTries++;
+    mpTryJoinConnect();
+    if(Date.now()-started < 18000) MP.joinWait=setTimeout(tick, 1500);
+    else {
+      const fail=MP._joinFail;
+      mpReset();
+      fail&&fail("Couldn't find that room. Ask your friend to keep Build World open, then try the code again.");
+    }
+  };
+  MP.joinWait=setTimeout(tick, 1500);
+}
+function mpScheduleReconnect(){
+  if(!MP.want || MP.reconTimer) return;
+  MP.reconTimer=setTimeout(()=>{ MP.reconTimer=null; mpReconnectNow(); }, 700);
+}
+function mpReconnectNow(){
+  if(!MP.want) return;
+  const peer=MP.peer;
+  if(!peer || peer.destroyed){
+    if(MP.host) mpReopenHost();
+    else mpTryJoinConnect();
+    return;
+  }
+  if(peer.disconnected){
+    try{ peer.reconnect(); }catch(e){ if(MP.host) mpReopenHost(); }
+  }
+  if(!MP.host) mpTryJoinConnect();
+}
+function mpOnForeground(){
+  if(MP.want) mpReconnectNow();
+}
+function mpMaybeAutoJoin(){
+  let raw="";
+  try{
+    const q=new URLSearchParams(location.search);
+    raw=q.get("join")||q.get("room")||"";
+  }catch(e){}
+  if(!raw) return;
+  closeModal();
+  setScreen("share");
+  mpBeginJoin(raw);
 }
 function mpOnData(conn,d){
   if(!d) return;
@@ -5100,7 +5321,7 @@ function drawDrive(){
     const now=performance.now();
     for(const id in MP.remotes){
       const rp=MP.remotes[id];
-      if(now-rp.seen>4000){ delete MP.remotes[id]; continue; }   // dropped
+      if(now-rp.seen>10000){ delete MP.remotes[id]; continue; }   // dropped
       const rx=rp.x-camX, ry=rp.y-camY;
       if(rx<-120||rx>W+120) continue;                            // off-screen
       drawRemoteCar(rx,ry,rp.angle||0,rp.paint||"#39c46a",rp.type||"car",rp.name||"Friend");
@@ -5138,7 +5359,7 @@ function drawDrive(){
   const mpc=$("#dmp"), mpn=$("#dmpn");
   if(mpc){
     if(MP.active){ mpc.style.display="inline-flex";
-      const others=Object.keys(MP.remotes).length;
+      const others=Math.max(Object.keys(MP.remotes).length, MP.conns.filter(c=>c.open).length);
       if(mpn) mpn.textContent=(others+1)+(MP.code?"  "+MP.code:"");
     } else mpc.style.display="none";
   }
@@ -10353,6 +10574,7 @@ function boot(){
       </p>
       <button class="btn green" onclick="closeModal()">Let's build! 🚀</button>`);
   }
+  if(typeof mpMaybeAutoJoin==="function") mpMaybeAutoJoin();
 }
 
 function handleGlobalResizeAndOrientation(){
@@ -12194,7 +12416,7 @@ if("serviceWorker" in navigator){
     window.location.reload();
   });
   window.addEventListener("load", function(){
-    navigator.serviceWorker.register("sw.js?v=37", { updateViaCache: "none" }).then(function(reg){
+    navigator.serviceWorker.register("sw.js?v=38", { updateViaCache: "none" }).then(function(reg){
       try{ reg.update(); }catch(e){}
       document.addEventListener("visibilitychange", function(){
         if(document.visibilityState === "visible"){ try{ reg.update(); }catch(e){} }
